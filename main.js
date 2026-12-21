@@ -43,13 +43,13 @@ document.querySelector('main').innerHTML = `
     <div class="langs"><a href="?lang=fr" aria-current="${!de}">FR</a> / <a href="?lang=de" aria-current="${de}">DE</a></div>
     <a class="pill" href="#soins">${t('Réserver', 'Buchen')} ↗</a>
   </header>
+  <a class="don-link don-hero" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a>
   <section class="hero">
     <div class="intro">
       <div class="aura">${star}${star}${star}</div>
       <small>Fribourg · ${t('Suisse', 'Schweiz')}</small>
       <h1>LA<br>CONSULTA</h1>
       <p>${t('Bodhypnosis® & soins énergétiques', 'Bodhypnosis® & Energiearbeit')}</p>
-      <a class="pill don-link don-hero" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a>
       <a class="pill primary" href="#soins">${book} <span>↗</span></a>
     </div>
     <div class="gallery">
