@@ -140,7 +140,7 @@ dialog button:disabled { cursor:progress }
 blockquote small { display:block; margin:.15em 0 .5em; font-size:.78rem; color:#21113680 }
 .iban code { display:inline-block; padding:.7em 1.1em; border-radius:12px; background:#36244d0d; font-size:1.05em; letter-spacing:.06em }
 
-.pager { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:1rem; margin-top:.4rem }
+.pager { grid-column:1/-1; width:100%; display:flex; align-items:center; justify-content:center; gap:1rem; margin-top:.4rem }
 .pager button { width:2.4em; height:2.4em; border:1px solid var(--line); border-radius:50%; background:none; font:inherit; color:inherit; cursor:pointer }
 .pager button:not(:disabled):hover { border-color:var(--ink) }
 .pager button:disabled { opacity:.3; cursor:default }
