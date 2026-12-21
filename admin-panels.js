@@ -1,6 +1,8 @@
 import { clock } from './schedule.js'
 import './admin-panels.css'
 
+const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
+
 function handleSave(form, t, fail, persist) {
   const status = form.querySelector('[role=status]')
   form.oninput = () => { status.textContent = '' }
@@ -186,16 +188,28 @@ export function renderReviews({ root, title, t, html, reviews, save, fail }) {
   for (const r of reviews) {
     const form = document.createElement('form')
     form.innerHTML = `<div class="review-title"><h4>${html(r.alias)}</h4>
-      <span>${date.format(r.created * 1000)}</span><strong>${((r.result+r.atmosphere+r.welcome)/3).toFixed(1)} / 5</strong></div>
+      <span>${date.format(r.created * 1000)}${r.source ? ` · ${html(r.source)}` : ''}</span>
+      ${stars((r.result + r.atmosphere + r.welcome) / 3)}</div>
       <div class="scores">${[r.result,r.atmosphere,r.welcome].map((score,i) => `<span>${criteria[i]} · ${score}/5</span>`).join('')}</div>
       <p>${html(r.comment)}</p>
       <label>${t('Réponse du cabinet','Antwort der Praxis')}<input maxlength="600" name="reply" value="${html(r.reply)}"></label>
       <div class="review-controls"><label><input type="checkbox" name="publish" ${r.published ? 'checked' : ''}>
         ${t('Publier sur le site','Auf der Website veröffentlichen')}</label>
-        <span role="status"></span><button type="submit" class="panel-primary">${t('Enregistrer','Speichern')}</button></div>`
+        <span role="status"></span>
+        <button type="button" class="review-del">${t('Supprimer','Löschen')}</button>
+        <button type="submit" class="panel-primary">${t('Enregistrer','Speichern')}</button></div>`
+    form.querySelector('.review-del').onclick = async () => {
+      if (!confirm(t('Supprimer définitivement cet avis ?','Bewertung endgültig löschen?'))) return
+      try {
+        await save('moderate', { id: r.id, delete: true })
+        reviews.splice(reviews.indexOf(r), 1)
+        form.remove()
+        filter(current)
+      } catch (error) { fail(error) }
+    }
     handleSave(form, t, fail, async () => {
       const publish = form.elements.publish.checked
-      await save('moderate', { id:r.appointment, reply:form.elements.reply.value, publish })
+      await save('moderate', { id:r.id, reply:form.elements.reply.value, publish })
       r.published = Number(publish)
       filter(current)
     })

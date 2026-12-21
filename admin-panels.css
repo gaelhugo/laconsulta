@@ -81,3 +81,8 @@ dialog.planner button.add-service:hover { background:#d3e4ff }
   .time-pair { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) 32px; gap:5px }
   .review-controls { gap:10px; justify-content:flex-end }
 }
+
+.stars { position:relative; display:inline-block; color:#e2e4ec; white-space:nowrap; letter-spacing:.08em }
+.stars i { position:absolute; top:0; left:0; overflow:hidden; color:#f0a93d; font-style:normal; white-space:nowrap }
+.review-del { background:none; border:1px solid #d33; color:#d33; border-radius:6px; padding:4px 10px; cursor:pointer; font:inherit; font-size:13px }
+.review-del:hover { background:#d33; color:#fff }

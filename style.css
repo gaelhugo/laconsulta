@@ -133,3 +133,6 @@ dialog button:disabled { cursor:progress }
 .slots p { grid-column:1/-1 }
 #verified { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:2rem }
 #admin, #privacy { text-decoration:underline; cursor:pointer }
+
+.stars { position:relative; display:inline-block; color:var(--line,#ddd); white-space:nowrap; letter-spacing:.08em; font-size:.95em }
+.stars i { position:absolute; top:0; left:0; overflow:hidden; color:#e8a33d; font-style:normal; white-space:nowrap }

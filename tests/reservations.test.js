@@ -202,9 +202,15 @@ test('expiry, 48-hour cutoff and reviews only after attendance', async () => {
   assert.equal((await call('admin', { action: 'attended', id: 1, version: 1 }, cookie)).status, 200)
   assert.equal((await call('manage', review)).status, 200)
   assert.equal((await call('manage', review)).status, 400)
-  assert.equal((await call('catalog')).data.reviews.length, 0)
-  await call('admin', { action: 'moderate', id: 1, publish: true }, cookie)
-  assert.equal((await call('catalog')).data.reviews[0].alias, 'Test')
+  const catalog = async () => (await call('catalog')).data.reviews
+  assert.equal((await catalog()).find(r => r.alias === 'Test'), undefined)
+  const reviewId = db.prepare('SELECT id FROM reviews WHERE alias=?').get('Test').id
+  await call('admin', { action: 'moderate', id: reviewId, reply: 'Merci !', publish: true }, cookie)
+  const published = (await catalog()).find(r => r.alias === 'Test')
+  assert.equal(published.comment, 'OK')
+  assert.equal(published.reply, 'Merci !')
+  await call('admin', { action: 'moderate', id: reviewId, delete: true }, cookie)
+  assert.equal((await catalog()).find(r => r.alias === 'Test'), undefined)
 })
 
 test('Zurich switches from winter to summer time', () => {

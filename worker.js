@@ -6,7 +6,7 @@ import { gate } from './server/preview.js'
 const session = '__Host-consulta'
 const cookie = (token, age) => `${session}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${age}`
 const admins = env => env.ADMINS.split(',').map(email => email.trim().toLowerCase())
-const publicReview = 'alias,result,atmosphere,welcome,comment,created,reply'
+const publicReview = 'alias,result,atmosphere,welcome,comment,created,reply,source'
 
 async function slots(env, date, service, exclude = 0, admin = false) {
   const weekday = dayOf(date)
@@ -151,8 +151,13 @@ async function adminAction(env, b, ctx) {
     await editServices(env, b)
     return { services: (await sql(env, 'SELECT * FROM services ORDER BY position,id').all()).results }
   } else if (b.action === 'moderate') {
-    const reply = b.reply ? text(b.reply, 600) : ''
-    await sql(env, 'UPDATE reviews SET published=?,reply=? WHERE appointment=?', b.publish ? 1 : 0, reply, b.id).run()
+    check(Number.isInteger(b.id))
+    if (b.delete === true) {
+      await sql(env, 'DELETE FROM reviews WHERE id=?', b.id).run()
+    } else {
+      const reply = b.reply ? text(b.reply, 600) : ''
+      await sql(env, 'UPDATE reviews SET published=?,reply=? WHERE id=?', b.publish ? 1 : 0, reply, b.id).run()
+    }
   } else if (b.action === 'block' || b.action === 'editBlock') {
     dayOf(b.first)
     dayOf(b.last)

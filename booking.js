@@ -142,10 +142,11 @@ export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
     })
     const verified = document.querySelector('#verified')
     document.querySelector('#review-count').textContent = reviews(data.reviews.length)
+    const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
     verified.innerHTML = data.reviews.map(r => `<blockquote>
-      <strong>${html(r.alias)} · ${((r.result+r.atmosphere+r.welcome)/3).toFixed(1)} / 5</strong>
+      <strong>${html(r.alias)} · ${stars((r.result + r.atmosphere + r.welcome) / 3)}</strong>
       <p>${html(r.comment)}</p>${r.reply ? `<p>La Consulta — ${html(r.reply)}</p>` : ''}
-      <small>${t('Séance vérifiée','Verifizierter Besuch')} · ${new Date(r.created*1000).toLocaleDateString(lang)}</small></blockquote>`).join('')
+      <small>${r.source === 'salonkee' ? 'Salonkee' : t('Séance vérifiée','Verifizierter Besuch')} · ${new Date(r.created*1000).toLocaleDateString(lang)}</small></blockquote>`).join('')
       || `<p>${t('Après ta séance, tu recevras un lien pour partager ton expérience ici.',
         'Nach deiner Sitzung erhältst du einen Link, um hier deine Erfahrung zu teilen.')}</p>`
   }
