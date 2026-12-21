@@ -94,7 +94,7 @@ export async function setupBooking({ t, services, weekdays, salon }) {
       <small>${t('Séance vérifiée','Verifizierter Besuch')} · ${new Date(r.created*1000).toLocaleDateString(lang)}</small></blockquote>`).join('')
   }
   renderCatalog(catalog)
-  if (!catalog.ready) {
+  if (!catalog.adminReady) {
     if (hosted && location.hash) fail(new Error('offline'))
     return
   }
@@ -178,7 +178,7 @@ export async function setupBooking({ t, services, weekdays, salon }) {
   }
   try {
     if (hash.has('admin')) return admin()
-    if (hash.has('book') && /^[0-5]$/.test(hash.get('book'))) choose(Number(hash.get('book')))
+    if (catalog.ready && hash.has('book') && /^[0-5]$/.test(hash.get('book'))) choose(Number(hash.get('book')))
     if (hash.has('login') || hash.has('confirm')) {
       const login = hash.has('login')
       show(login ? 'Administration' : t('Ton rendez-vous','Dein Termin'), `<form><button type="submit" class="pill primary">

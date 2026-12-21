@@ -1,6 +1,6 @@
 import { available, clock } from './schedule.js'
 import { address, check, dayOf, digest, instant, issue, minute, now, sql, text, throttle } from './server/common.js'
-import { flush, loginMail, ready, scheduled } from './server/mail.js'
+import { flush, loginMail, mailConfigured, mailFailure, ready, scheduled } from './server/mail.js'
 import { gate } from './server/preview.js'
 
 const session = '__Host-consulta'
@@ -29,7 +29,7 @@ async function publicData(env) {
     sql(env, 'SELECT * FROM opening_hours ORDER BY weekday,start_min'),
     sql(env, `SELECT ${publicReview} FROM reviews WHERE published=1 ORDER BY created DESC LIMIT 100`)
   ])
-  return { services: services.results, hours: hours.results, reviews: reviews.results, ready: ready(env) }
+  return { services: services.results, hours: hours.results, reviews: reviews.results, ready: ready(env), adminReady:mailConfigured(env) }
 }
 
 async function hold(env, b) {
@@ -152,7 +152,7 @@ async function route(request, env, ctx, headers) {
     return { date, slots: (await slots(env, date, care.id)).times.map(clock) }
   }
   check(request.method === 'POST', 'method', 405)
-  check(ready(env), 'offline', 503)
+  check(mailConfigured(env), 'offline', 503)
   check(request.headers.get('Origin') === env.PUBLIC_ORIGIN &&
     request.headers.get('Content-Type') === 'application/json', 'forbidden', 403)
   const raw = await request.text()
@@ -165,7 +165,7 @@ async function route(request, env, ctx, headers) {
     const email = address(b.email)
     if (admins(env).includes(email)) {
       await throttle(env, `login:${email}`, 4)
-      ctx.waitUntil(loginMail(env, email).catch(() => console.error('Admin email failed')))
+      ctx.waitUntil(loginMail(env, email).catch(error => console.error('Admin email failed', mailFailure(error))))
     }
   } else if (path === '/api/session') {
     const row = await sql(env, `DELETE FROM access_links WHERE digest=? AND purpose='login'
@@ -184,6 +184,7 @@ async function route(request, env, ctx, headers) {
     await sql(env, 'DELETE FROM access_links WHERE digest=?', hash).run()
     headers.set('Set-Cookie', cookie('', 0))
   } else if (path === '/api/book') {
+    check(ready(env), 'offline', 503)
     await throttle(env, `book:${ip}`, 8)
     const a = await hold(env, b)
     ctx.waitUntil(flush(env, a.id))

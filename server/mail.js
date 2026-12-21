@@ -2,14 +2,27 @@ import { clock } from '../schedule.js'
 import { issue, now, sql } from './common.js'
 
 const sender = 'reservation@laconsulta.ch'
-export const ready = env => Boolean(env.PUBLIC_ORIGIN && (env.SMTP_PASSWORD || env.testMailer))
+export const mailConfigured = env => Boolean(env.PUBLIC_ORIGIN && (env.SMTP_PASSWORD || env.testMailer))
+export const ready = env => mailConfigured(env) && (env.BOOKINGS_ENABLED === 'true' || !!env.testMailer)
+
+// SMTP exceptions can include recipients, response text and login links. Never log them raw.
+export function mailFailure(error) {
+  const message = String(error?.message || '')
+  const stage = /authentication|login|password|auth type/i.test(message) ? 'auth'
+    : /timeout/i.test(message) ? 'timeout'
+    : /socket|connect|proxy|network|TLS/i.test(message) ? 'connection'
+    : /EHLO|HELO/i.test(message) ? 'greeting'
+    : /base64|not a function|not defined/i.test(message) ? 'runtime'
+    : /recipient|sender|mail from|rcpt|body|data/i.test(message) ? 'delivery' : 'unknown'
+  return `${stage}:${message.match(/\b[45]\d{2}(?=[ -])/)?.[0] || 'no-code'}`
+}
 
 async function send(env, to, subject, text, attachments = []) {
   const message = { from: { name: 'La Consulta', email: sender }, to, subject, text, attachments }
   if (env.testMailer) return env.testMailer(message)
   const { WorkerMailer, LogLevel } = await import('worker-mailer')
   await WorkerMailer.send({
-    host: 'mail.infomaniak.com', port: 465, secure: true, startTls: false,
+    host: 'mail.infomaniak.com', name: 'laconsulta.ch', port: 465, secure: true, startTls: false,
     credentials: { username: sender, password: env.SMTP_PASSWORD },
     logLevel: LogLevel.NONE, authType: 'plain', socketTimeoutMs: 12000
   }, message)
@@ -78,8 +91,8 @@ export async function flush(env, appointment = null) {
       await deliver(env, job)
       await sql(env, 'DELETE FROM outbox WHERE id=? AND appointment=? AND version=? AND event=?',
         job.id, job.appointment, job.version, job.event).run()
-    } catch {
-      console.error('Mail delivery failed; retry scheduled', job.event)
+    } catch (error) {
+      console.error('Mail delivery failed; retry scheduled', job.event, mailFailure(error))
     }
   }
 }

@@ -23,5 +23,6 @@ Avec Node 24 : `npm ci`, `npm test`, `npm run build`, `npm run db:local`, puis `
 ## Avant l'ouverture
 
 - Faire valider les textes, les droits de diffusion de la police et des photos, la politique de confidentialité et les durées de conservation. Ne pas inscrire de renseignements de santé dans les avis ou notes de l'agenda.
+- Confirmer la réception d’un e-mail de connexion depuis le Worker avant de passer `BOOKINGS_ENABLED` à `"true"` puis redéployer. Ce réglage et la protection de la préversion sont indépendants.
 - Reporter les rendez-vous futurs Salonkee. Les deux agendas ne sont pas synchronisés : chaque rendez-vous doit être bloqué immédiatement dans l'autre système.
 - Ne mettre `PREVIEW_REQUIRED` à `"false"` qu'après validation explicite. Les deux comptes administrateurs restent protégés par e-mail. Les avis Salonkee historiques restent consultables à la source.

@@ -10,6 +10,7 @@
   "vars": {
     "PUBLIC_ORIGIN": "https://laconsulta-api.laconsulta-ch.workers.dev",
     "PREVIEW_REQUIRED": "true",
+    "BOOKINGS_ENABLED": "true",
     "ADMINS": "***REMOVED***,***REMOVED***"
   },
   "compatibility_date": "2026-01-01",
