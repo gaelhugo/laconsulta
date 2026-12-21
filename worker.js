@@ -92,7 +92,7 @@ async function settings(env, b) {
     statements.push(sql(env, 'INSERT INTO opening_hours VALUES(?,?,?)', weekday, start, end))
   }
   if (b.donation_iban !== undefined) {
-    const iban = text(b.donation_iban, 64)
+    const iban = b.donation_iban ? text(b.donation_iban, 64) : ''
     check(!iban || /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/i.test(iban.replace(/\s+/g, '')))
     statements.push(sql(env, `INSERT INTO settings VALUES('donation_iban',?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`, iban))
@@ -100,7 +100,7 @@ async function settings(env, b) {
   for (const key of ['donation_text_fr', 'donation_text_de']) {
     if (b[key] !== undefined) {
       statements.push(sql(env, `INSERT INTO settings VALUES(?,?)
-        ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, text(b[key], 500)))
+        ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, b[key] ? text(b[key], 500) : ''))
     }
   }
   await env.DB.batch(statements)
