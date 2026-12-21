@@ -14,7 +14,7 @@ Avec Node 24 : `npm ci`, `npm test`, `npm run build`, `npm run db:local`, puis `
 
 ## Publication
 
-1. Configurer `PREVIEW_PASSWORD` et `SMTP_PASSWORD` avec `npx wrangler secret put NOM_DU_SECRET`. Utiliser l'invite masquée. Aucun secret dans Git, les variables `VITE_*` ou les journaux.
+1. Configurer `PREVIEW_PASSWORD`, `SMTP_PASSWORD` et `ADMINS` (liste d'e-mails séparés par des virgules) avec `npx wrangler secret put NOM_DU_SECRET`. Utiliser l'invite masquée. Aucun secret dans Git, les variables `VITE_*` ou les journaux. En local, ces trois clés se définissent dans `.dev.vars` (ignoré par Git).
 2. Dans GitHub, créer le secret Actions `CLOUDFLARE_API_TOKEN` limité au compte du projet (Workers Scripts Edit et D1 Edit, accès en lecture du compte selon les besoins de Wrangler). Sans ce secret, seul le point d'entrée GitHub Pages est actualisé.
 3. Sur `main`, Actions teste, construit, vérifie le bundle et, si le jeton est présent, applique les migrations et déploie le Worker avant la page d'entrée. Pour une publication manuelle autorisée : `npm run build`, `npx wrangler d1 migrations apply DB --remote`, `npx wrangler deploy`.
 4. Vérifier une connexion privée, le refus anonyme des fichiers et de l'API, puis un e-mail de connexion admin et les délais de livraison. Les rappels et les nouvelles tentatives d'envoi passent par le déclencheur toutes les cinq minutes.

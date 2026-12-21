@@ -11,8 +11,7 @@
     "PUBLIC_ORIGIN": "https://laconsulta.ch",
     "API_ORIGIN": "https://laconsulta-api.laconsulta-ch.workers.dev",
     "PREVIEW_REQUIRED": "true",
-    "BOOKINGS_ENABLED": "true",
-    "ADMINS": "***REMOVED***,***REMOVED***"
+    "BOOKINGS_ENABLED": "true"
   },
   "compatibility_date": "2026-01-01",
   "d1_databases": [
