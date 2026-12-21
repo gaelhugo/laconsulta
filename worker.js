@@ -200,7 +200,7 @@ async function adminAction(env, b, ctx) {
         WHERE id=? AND version=? RETURNING id`, a.id, a.version).first(), 'slot_conflict', 409)
     } else {
       if (b.action === 'attended') {
-        check(!a.attended && a.starts_at + (a.end_min - a.start_min) * 60 <= now())
+        check(!a.attended && a.status === 'confirmed')
         check(await sql(env, `UPDATE agenda SET attended=1,version=version+1
           WHERE id=? AND version=? RETURNING id`, a.id, a.version).first(), 'slot_conflict', 409)
       } else await modify(env, a, b, true)

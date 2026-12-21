@@ -134,7 +134,7 @@ export function createEntryDialog({ t, html, call, load, serviceTitle, errors, k
       dialog.close()
       edit({ day:a.first_day, start:a.start_min, end:a.end_min, full, entry:a })
     }, 'edit-entry')
-    if (confirmed && past) add(t('Séance effectuée · demander un avis','Erfolgt · Bewertung anfragen'), () => {
+    if (confirmed) add(t('Séance effectuée · demander un avis','Erfolgt · Bewertung anfragen'), () => {
       if (confirm(t('Envoyer une invitation à laisser un avis ?', 'Bewertung anfragen?'))) run('attended')
     }, 'save-entry')
     const remove = booking ? t('Annuler le rendez-vous','Termin absagen') : release
