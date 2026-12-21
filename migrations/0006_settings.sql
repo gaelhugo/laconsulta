@@ -4,3 +4,5 @@ CREATE TABLE settings (
   value TEXT NOT NULL DEFAULT ''
 ) STRICT;
 INSERT INTO settings VALUES('donation_iban','');
+INSERT INTO settings VALUES('donation_text_fr','');
+INSERT INTO settings VALUES('donation_text_de','');

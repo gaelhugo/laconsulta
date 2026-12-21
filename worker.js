@@ -97,6 +97,12 @@ async function settings(env, b) {
     statements.push(sql(env, `INSERT INTO settings VALUES('donation_iban',?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value`, iban))
   }
+  for (const key of ['donation_text_fr', 'donation_text_de']) {
+    if (b[key] !== undefined) {
+      statements.push(sql(env, `INSERT INTO settings VALUES(?,?)
+        ON CONFLICT(key) DO UPDATE SET value=excluded.value`, key, text(b[key], 500)))
+    }
+  }
   await env.DB.batch(statements)
 }
 

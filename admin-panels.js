@@ -79,6 +79,10 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
           'IBAN wird öffentlich über den Navigationslink angezeigt. Leer lassen, um den Link zu verbergen.')}</p>
         <label>IBAN <input name="donation_iban" maxlength="64" autocomplete="off"
           placeholder="CH93 0076 2011 6238 5295 7" value="${html(catalog.config?.donation_iban || '')}"></label>
+        <label>${t('Texte FR (facultatif)','Text FR (optional)')}<input name="donation_text_fr" maxlength="500"
+          value="${html(catalog.config?.donation_text_fr || '')}"></label>
+        <label>${t('Texte DE (facultatif)','Text DE (optional)')}<input name="donation_text_de" maxlength="500"
+          value="${html(catalog.config?.donation_text_de || '')}"></label>
       </section>
     </div></div></form>`
   const form = root.querySelector('form')
@@ -160,7 +164,10 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
       cardsContainer.innerHTML = saved.services.map(s => serviceCard(s)).join('')
       cardsContainer.querySelectorAll('.service-card').forEach(bindCard)
     }
-    await save('settings', { hours, donation_iban: form.elements.donation_iban.value.trim() })
+    await save('settings', { hours,
+      donation_iban: form.elements.donation_iban.value.trim(),
+      donation_text_fr: form.elements.donation_text_fr.value.trim(),
+      donation_text_de: form.elements.donation_text_de.value.trim() })
   })
 }
 

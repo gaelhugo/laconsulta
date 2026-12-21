@@ -235,10 +235,11 @@ export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
   try {
     if (hash.has('don')) {
       const iban = catalog.config?.donation_iban
+      const intro = t(catalog.config?.donation_text_fr, catalog.config?.donation_text_de) ||
+        t('Si ces soins t’ont fait du bien, tu peux soutenir La Consulta par un versement sur ce compte :',
+          'Wenn dir diese Behandlungen guttaten, kannst du La Consulta mit einer Überweisung auf dieses Konto unterstützen:')
       return show(t('Un don pour le secret','Eine Spende für «le secret»'), iban
-        ? `<p>${t('Si ces soins t’ont fait du bien, tu peux soutenir La Consulta par un versement sur ce compte :',
-            'Wenn dir diese Behandlungen guttaten, kannst du La Consulta mit einer Überweisung auf dieses Konto unterstützen:')}</p>
-           <p class="iban"><code>${html(iban)}</code></p>`
+        ? `<p>${html(intro)}</p><p class="iban"><code>${html(iban)}</code></p>`
         : `<p>${t('Les dons ne sont pas encore configurés.','Spenden sind noch nicht eingerichtet.')}</p>`)
     }
     if (hash.has('admin')) return admin()
