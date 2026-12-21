@@ -99,28 +99,37 @@ async function adminAction(env, b, ctx) {
     dayOf(b.from)
     dayOf(b.to)
     check(b.to >= b.from && Date.parse(b.to) - Date.parse(b.from) <= 42 * 86400000)
-    const [agenda, reviews, failures] = await env.DB.batch([
+    const [agenda, reviews, failures, hours] = await env.DB.batch([
       sql(env, `SELECT * FROM active_agenda WHERE last_day>=? AND first_day<=? ORDER BY first_day,start_min`, b.from, b.to),
       sql(env, 'SELECT * FROM reviews ORDER BY published,created DESC LIMIT 100'),
-      sql(env, 'SELECT count(*) AS total FROM outbox WHERE attempts>0 AND due<=unixepoch()')
+      sql(env, 'SELECT count(*) AS total FROM outbox WHERE attempts>0 AND due<=unixepoch()'),
+      sql(env, 'SELECT * FROM opening_hours ORDER BY weekday, start_min')
     ])
-    return { agenda: agenda.results, reviews: reviews.results, retries: failures.results[0].total }
+    return { agenda: agenda.results, reviews: reviews.results, retries: failures.results[0].total, hours: hours.results }
   }
   if (b.action === 'settings') {
     await settings(env, b)
   } else if (b.action === 'moderate') {
     const reply = b.reply ? text(b.reply, 600) : ''
     await sql(env, 'UPDATE reviews SET published=?,reply=? WHERE appointment=?', b.publish ? 1 : 0, reply, b.id).run()
-  } else if (b.action === 'block') {
+  } else if (b.action === 'block' || b.action === 'editBlock') {
     dayOf(b.first)
     dayOf(b.last)
     check(b.last >= b.first && ['block','salonkee'].includes(b.kind))
     check(b.kind !== 'salonkee' || (b.last === b.first && !b.full))
     const start = b.full ? 0 : minute(b.start)
-    const end = b.full ? 1440 : minute(b.end)
+    const end = b.full || b.end === '24:00' ? 1440 : minute(b.end)
     check(end > start)
-    await sql(env, `INSERT INTO agenda(kind,first_day,last_day,start_min,end_min,first_name)
-      VALUES(?,?,?,?,?,?)`, b.kind, b.first, b.last, start, end, b.name ? text(b.name) : null).run()
+    const name = b.name ? text(b.name) : null
+    if (b.action === 'editBlock') {
+      // One atomic edit: a conflicting move must leave the original block intact.
+      check(await sql(env, `UPDATE agenda SET first_day=?,last_day=?,start_min=?,end_min=?,first_name=?,version=version+1
+        WHERE id=? AND version=? AND kind=? AND status='confirmed' RETURNING id`,
+      b.first, b.last, start, end, name, b.id, b.version, b.kind).first(), 'slot_conflict', 409)
+    } else {
+      await sql(env, `INSERT INTO agenda(kind,first_day,last_day,start_min,end_min,first_name)
+        VALUES(?,?,?,?,?,?)`, b.kind, b.first, b.last, start, end, name).run()
+    }
   } else {
     const a = await sql(env, 'SELECT * FROM active_agenda WHERE id=?', b.id).first()
     check(a && a.version === b.version, 'slot_conflict', 409)

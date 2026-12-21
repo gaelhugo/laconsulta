@@ -83,6 +83,34 @@ test('admin sign-in, protection, absences and session revocation', async () => {
   assert.equal((await call('admin', block, cookie)).status, 401)
 })
 
+test('time blocks change availability, preserve appointments on conflict and can be released', async () => {
+  const { call, token } = fixture()
+  await call('login', { email: 'admin@example.org' })
+  const { cookie } = await call('session', { token: token('login') })
+  const admin = fields => call('admin', fields, cookie)
+  const slots = async () => (await call('availability?date=2041-01-01&service=bodhypnosis')).data.slots
+  const list = async () => (await admin({ action:'list', from:'2040-12-31', to:'2041-01-06' })).data
+  const block = { action:'block', kind:'block', first:booking.date, last:'2041-01-02', start:'09:00', end:'10:00' }
+  assert.equal((await admin(block)).status, 200)
+  const { agenda, hours } = await list()
+  assert.equal(hours.filter(h => h.weekday === 2).length, 2)
+  const { id, version } = agenda[0]
+  assert.deepEqual((await slots()).slice(0,2), ['08:00','10:00'])
+  assert.equal((await call('book', booking)).status, 200)
+  const edit = { ...block, id, version, action:'editBlock' }
+  assert.equal((await admin({ ...edit, start:'08:45' })).status, 409)
+  assert.equal((await slots()).includes('09:30'), false)
+  assert.equal((await admin({ ...edit, end:'09:30' })).status, 200)
+  assert.equal((await slots()).includes('09:30'), true)
+  const nextDay = async () => (await call('availability?date=2041-01-02&service=bodhypnosis')).data.slots
+  assert.equal((await nextDay()).includes('09:00'), false)
+  assert.equal((await admin({ action:'cancel', id, version })).status, 409)
+  assert.equal((await admin({ action:'cancel', id, version:version+1 })).status, 200)
+  assert.equal((await nextDay()).includes('09:00'), true)
+  assert.deepEqual((await list()).agenda.map(a => a.kind), ['booking'])
+  assert.equal((await admin(edit)).status, 409)
+})
+
 test('expiry, 48-hour cutoff and reviews only after attendance', async () => {
   const { db, call, token, env } = fixture()
   await call('book', booking)

@@ -34,7 +34,7 @@ export async function setupBooking({ t, services, weekdays, salon }) {
     offline: t('Les réservations directes sont momentanément indisponibles.', 'Direktbuchung momentan nicht möglich.')
   }
   function show(title, body) {
-    dialog.classList.remove('wide')
+    dialog.classList.remove('wide', 'planner')
     dialog.innerHTML = `<div class="heading"><small>La Consulta · Fribourg</small>
       <button id="close" aria-label="${t('Fermer','Schliessen')}">✕</button></div>
       <h2>${html(title)}</h2>${body}<p role="alert"></p>`
@@ -103,7 +103,7 @@ export async function setupBooking({ t, services, weekdays, salon }) {
   adminLink.href = `${origin}/?lang=${lang}#admin`
   if (!hosted) return
 
-  const admin = setupAdmin({ api, t, services, weekdays, html, q, show, submit, fail, renderCatalog })
+  const admin = setupAdmin({ api, t, services, weekdays, html, q, show, submit, fail, renderCatalog, errors })
   adminLink.onclick = event => { event.preventDefault(); admin() }
   const manage = (action, data) => api('manage', { token: hash.get('manage'), action, ...data })
   const finish = (title, message) => show(title, `<p>${message}</p>`)
