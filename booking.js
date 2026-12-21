@@ -33,7 +33,7 @@ async function api(path, body, scope = 'preview') {
   return data
 }
 
-export async function setupBooking({ t, weekdays, salon, photos }) {
+export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
   const lang = document.documentElement.lang
   const errors = {
     invalid: t('Vérifie les champs du formulaire.', 'Bitte überprüfe deine Eingaben.'),
@@ -141,23 +141,21 @@ export async function setupBooking({ t, weekdays, salon, photos }) {
         .map(h => `${clock(h.start_min)} – ${clock(h.end_min)}`).join(' / ') || t('Fermé','Geschlossen')
     })
     const verified = document.querySelector('#verified')
+    document.querySelector('#review-count').textContent = reviews(data.reviews.length)
     verified.innerHTML = data.reviews.map(r => `<blockquote>
       <strong>${html(r.alias)} · ${((r.result+r.atmosphere+r.welcome)/3).toFixed(1)} / 5</strong>
       <p>${html(r.comment)}</p>${r.reply ? `<p>La Consulta — ${html(r.reply)}</p>` : ''}
       <small>${t('Séance vérifiée','Verifizierter Besuch')} · ${new Date(r.created*1000).toLocaleDateString(lang)}</small></blockquote>`).join('')
+      || `<p>${t('Après ta séance, tu recevras un lien pour partager ton expérience ici.',
+        'Nach deiner Sitzung erhältst du einen Link, um hier deine Erfahrung zu teilen.')}</p>`
   }
   renderCatalog(catalog)
   if (!catalog.adminReady) {
     if (location.hash) fail(new Error('offline'))
     return
   }
-  const adminLink = document.querySelector('#admin')
-  adminLink.hidden = false
-  adminLink.href = `?lang=${lang}#admin`
-
   const adminApi = (path, body) => api(path, body, 'admin')
   const admin = setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors })
-  adminLink.onclick = event => { event.preventDefault(); admin() }
   const manage = (action, data) => api('manage', { token: hash.get('manage'), action, ...data })
   const finish = (title, message) => show(title, `<p>${message}</p>`)
   const changed = () => finish(t('Rendez-vous modifié','Termin geändert'), t('Tu recevras un e-mail.', 'Du erhältst eine E-Mail.'))

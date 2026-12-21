@@ -31,7 +31,8 @@ const care = t('Les soins', 'Behandlungen')
 const about = t('Le cabinet', 'Praxis')
 const info = t('Infos pratiques', 'Kontakt')
 const star = '<span class="star" aria-hidden="true">✦</span>'
-const reviews = t('42 avis sur Salonkee', '42 Bewertungen auf Salonkee')
+const reviews = (n = 0) => n ? t(`${n} avis vérifié${n > 1 ? 's' : ''}`,
+  `${n} verifizierte Bewertung${n > 1 ? 'en' : ''}`) : ''
 const appointment = index => `<a class="pill" data-service="${index}" href="${salon}">Salonkee ↗</a>`
 
 document.querySelector('main').innerHTML = `
@@ -73,7 +74,7 @@ document.querySelector('main').innerHTML = `
     <a href="https://youtu.be/JoQQ8Nhv9-o">${t('Voir la vidéo', 'Video ansehen')} ↗</a></div>
   </section>
   <section id="avis" class="wrap">
-    <div class="heading"><h2>${star} ${t('Vos avis','Bewertungen')}</h2><a href="${salon}">${reviews} ↗</a></div>
+    <div class="heading"><h2>${star} ${t('Vos avis','Bewertungen')}</h2><span id="review-count"></span></div>
     <div id="verified"></div>
   </section>
   <footer id="contact"><div class="wrap columns">
@@ -84,7 +85,7 @@ document.querySelector('main').innerHTML = `
     <a href="mailto:reservation@laconsulta.ch">reservation@laconsulta.ch</a><br>
     <a href="https://www.instagram.com/bodhypnosis_patronne">Instagram ↗</a>
     <p>CHE-368.762.780 ${t('TVA','MWST')}</p>
-    <button id="privacy">${t('Confidentialité', 'Datenschutz')}</button> · <a id="admin" hidden>Admin</a></div>
+    <button id="privacy">${t('Confidentialité', 'Datenschutz')}</button></div>
     <div><h2>${t('Horaires', 'Öffnungszeiten')}</h2>
     ${[1,2,3,4,5,6,0].map(i => `<div class="row">${weekdays[i]}<span>${hours[i].map(pair => pair.map(clock).join(' – ')).join(' / ') || t('Fermé','Geschlossen')}</span></div>`).join('')}
     </div></div></footer>`
@@ -111,4 +112,4 @@ document.querySelectorAll('.controls button').forEach((button, i) => {
     document.querySelector('output').textContent = `0${current + 1} / 07`
   }
 })
-setupBooking({ t, weekdays, salon, photos })
+setupBooking({ t, weekdays, salon, photos, reviews })
