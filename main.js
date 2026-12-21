@@ -8,7 +8,7 @@ import { setupBooking } from './booking.js'
 const de = new URLSearchParams(location.search).get('lang') === 'de'
 const t = (fr, german) => de ? german : fr
 document.documentElement.lang = t('fr', 'de')
-const salon = `https://salonkee.ch/salon/bodhypnosis-lp?lang=${document.documentElement.lang}`
+const phone = '+41791030284'
 const services = [
   t('Bodhypnosis 3D music & soin énergétique', 'Bodhypnosis mit 3D-Musik & Energiearbeit'),
   t('Soin à distance « Lune Claire »', 'Fernbehandlung « Lune Claire »'),
@@ -33,7 +33,7 @@ const info = t('Infos pratiques', 'Kontakt')
 const star = '<span class="star" aria-hidden="true">✦</span>'
 const reviews = (n = 0) => n ? t(`${n} avis vérifié${n > 1 ? 's' : ''}`,
   `${n} verifizierte Bewertung${n > 1 ? 'en' : ''}`) : ''
-const appointment = index => `<a class="pill" data-service="${index}" href="${salon}">Salonkee ↗</a>`
+const appointment = index => `<a class="pill" data-service="${index}" href="#book">${t('Choisir ↗','Wählen ↗')}</a>`
 
 document.querySelector('main').innerHTML = `
   <header>
@@ -59,7 +59,7 @@ document.querySelector('main').innerHTML = `
     </div>
   </section>
   <section id="soins" class="wrap">
-    <div class="heading"><h2>${star} ${care}</h2><a href="${salon}">${t('Réserver sur', 'Buchen über')} Salonkee ↗</a></div>
+    <div class="heading"><h2>${star} ${care}</h2></div>
     <div id="service-list">${services.map((name, i) => `<article>
       <img src="${photos[[1,4,2,3,0,6][i]]}" alt="" loading="lazy">
       <h3>${name}</h3><span>${durations[i]} min</span><strong>120 CHF</strong>${appointment(i)}
@@ -113,4 +113,4 @@ document.querySelectorAll('.controls button').forEach((button, i) => {
     document.querySelector('output').textContent = `0${current + 1} / 07`
   }
 })
-setupBooking({ t, weekdays, salon, photos, reviews })
+setupBooking({ t, weekdays, phone, photos, reviews })

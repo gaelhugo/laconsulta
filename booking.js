@@ -34,7 +34,7 @@ async function api(path, body, scope = 'preview') {
   return data
 }
 
-export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
+export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
   const lang = document.documentElement.lang
   const errors = {
     invalid: t('Vérifie les champs du formulaire.', 'Bitte überprüfe deine Eingaben.'),
@@ -57,7 +57,7 @@ export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
   function fail(error) {
     const message = errors[error.message] || t('Service indisponible, réessaie plus tard.', 'Dienst nicht verfügbar. Bitte später erneut versuchen.')
     if (q('[role=alert]') && dialog.open) q('[role=alert]').textContent = message
-    else show('La Consulta', `<p>${message}</p><a href="${salon}">Salonkee ↗</a>`)
+    else show('La Consulta', `<p>${message}</p><a href="tel:${phone}">${t('Appeler le cabinet','Praxis anrufen')} ↗</a>`)
   }
   function submit(handler) {
     const form = q('form')
@@ -128,10 +128,9 @@ export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
     list.innerHTML = data.services.map((service, i) => `<article>
       <img src="${photos[service.photo >= 0 ? service.photo : i % photos.length]}" alt="" loading="lazy">
       <h3>${html(titleOf(service))}${detailOf(service) ? `<small class="service-desc">${html(detailOf(service))}</small>` : ''}</h3><span>${service.duration} min</span><strong>${money(service.price_centimes)}</strong>
-      <a class="pill" data-service="${service.slug}" href="${data.ready ? `?lang=${lang}#book=${service.slug}` : salon}">${data.ready ? t('Choisir ↗','Wählen ↗') : 'Salonkee ↗'}</a>
+      <a class="pill" data-service="${service.slug}" href="?lang=${lang}#book=${service.slug}">${t('Choisir ↗','Wählen ↗')}</a>
     </article>`).join('')
     list.querySelectorAll('[data-service]').forEach(link => {
-      if (!data.ready) return
       link.onclick = e => {
         e.preventDefault()
         choose(catalog.services.find(s => s.slug === link.dataset.service))
