@@ -73,6 +73,13 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
         <p>${t('Ajoute une deuxième plage pour prévoir une pause. Sans plage, le cabinet est fermé.',
           'Für eine Pause ein zweites Zeitfenster hinzufügen. Ohne Zeitfenster ist die Praxis geschlossen.')}</p>
       </section>
+      <section class="donation-settings">
+        <h4>${t('Don « pour le secret »','Spende «für das Geheimnis»')}</h4>
+        <p>${t('IBAN affiché publiquement via le lien de navigation. Laisse vide pour masquer le lien.',
+          'IBAN wird öffentlich über den Navigationslink angezeigt. Leer lassen, um den Link zu verbergen.')}</p>
+        <label>IBAN <input name="donation_iban" maxlength="64" autocomplete="off"
+          placeholder="CH93 0076 2011 6238 5295 7" value="${html(catalog.config?.donation_iban || '')}"></label>
+      </section>
     </div></div></form>`
   const form = root.querySelector('form')
   const cardsContainer = form.querySelector('.service-cards')
@@ -153,7 +160,7 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
       cardsContainer.innerHTML = saved.services.map(s => serviceCard(s)).join('')
       cardsContainer.querySelectorAll('.service-card').forEach(bindCard)
     }
-    await save('settings', { hours })
+    await save('settings', { hours, donation_iban: form.elements.donation_iban.value.trim() })
   })
 }
 

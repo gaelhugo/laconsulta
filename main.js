@@ -38,7 +38,8 @@ const appointment = index => `<a class="pill" data-service="${index}" href="${sa
 document.querySelector('main').innerHTML = `
   <header>
     <a class="brand" href="./">LA<br>CONSULTA</a>
-    <nav><a href="#soins">${care}</a><a href="#cabinet">${about}</a><a href="#contact">${info}</a></nav>
+    <nav><a href="#soins">${care}</a><a href="#cabinet">${about}</a><a href="#contact">${info}</a>
+      <a id="don-link" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a></nav>
     <div class="langs"><a href="?lang=fr" aria-current="${!de}">FR</a> / <a href="?lang=de" aria-current="${de}">DE</a></div>
     <a class="pill" href="#soins">${t('Réserver', 'Buchen')} ↗</a>
   </header>

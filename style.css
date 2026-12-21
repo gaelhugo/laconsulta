@@ -138,5 +138,6 @@ dialog button:disabled { cursor:progress }
 .stars i { position:absolute; top:0; left:0; overflow:hidden; color:#e8a33d; font-style:normal; white-space:nowrap }
 
 blockquote small { display:block; margin:.15em 0 .5em; font-size:.78rem; color:#21113680 }
+.iban code { display:inline-block; padding:.7em 1.1em; border-radius:12px; background:#36244d0d; font-size:1.05em; letter-spacing:.06em }
 blockquote .reply { margin:.7em 0 .3em; padding:.6em 1em; border-radius:14px; background:#36244d0d; font-size:.9rem; color:#211136b3; width:fit-content; max-width:100% }
 blockquote .reply span { display:block; margin-bottom:.15em; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:#21113680 }

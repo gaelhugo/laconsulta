@@ -24,12 +24,15 @@ async function slots(env, date, service, exclude = 0, admin = false) {
 }
 
 async function publicData(env) {
-  const [services, hours, reviews] = await env.DB.batch([
+  const [services, hours, reviews, config] = await env.DB.batch([
     sql(env, 'SELECT * FROM services WHERE active=1 ORDER BY position,id'),
     sql(env, 'SELECT * FROM opening_hours ORDER BY weekday,start_min'),
-    sql(env, `SELECT ${publicReview} FROM reviews WHERE published=1 ORDER BY created DESC LIMIT 100`)
+    sql(env, `SELECT ${publicReview} FROM reviews WHERE published=1 ORDER BY created DESC LIMIT 100`),
+    sql(env, 'SELECT key,value FROM settings')
   ])
-  return { services: services.results, hours: hours.results, reviews: reviews.results, ready: ready(env), adminReady:mailConfigured(env) }
+  return { services: services.results, hours: hours.results, reviews: reviews.results,
+    config: Object.fromEntries(config.results.map(r => [r.key, r.value])),
+    ready: ready(env), adminReady:mailConfigured(env) }
 }
 
 async function hold(env, b) {
@@ -87,6 +90,12 @@ async function settings(env, b) {
       start % 15 === 0 && end > start && end <= 1440)
     ends[weekday] = end
     statements.push(sql(env, 'INSERT INTO opening_hours VALUES(?,?,?)', weekday, start, end))
+  }
+  if (b.donation_iban !== undefined) {
+    const iban = text(b.donation_iban, 64)
+    check(!iban || /^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/i.test(iban.replace(/\s+/g, '')))
+    statements.push(sql(env, `INSERT INTO settings VALUES('donation_iban',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`, iban))
   }
   await env.DB.batch(statements)
 }

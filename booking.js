@@ -142,6 +142,8 @@ export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
         .map(h => `${clock(h.start_min)} – ${clock(h.end_min)}`).join(' / ') || t('Fermé','Geschlossen')
     })
     const verified = document.querySelector('#verified')
+    const donLink = document.querySelector('#don-link')
+    if (donLink) donLink.hidden = !data.config?.donation_iban
     document.querySelector('#review-count').textContent = reviews(data.reviews.length)
     const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
     verified.innerHTML = data.reviews.map(r => `<blockquote>
@@ -231,6 +233,14 @@ export async function setupBooking({ t, weekdays, salon, photos, reviews }) {
     })
   }
   try {
+    if (hash.has('don')) {
+      const iban = catalog.config?.donation_iban
+      return show(t('Un don pour le secret','Eine Spende für «le secret»'), iban
+        ? `<p>${t('Si ces soins t’ont fait du bien, tu peux soutenir La Consulta par un versement sur ce compte :',
+            'Wenn dir diese Behandlungen guttaten, kannst du La Consulta mit einer Überweisung auf dieses Konto unterstützen:')}</p>
+           <p class="iban"><code>${html(iban)}</code></p>`
+        : `<p>${t('Les dons ne sont pas encore configurés.','Spenden sind noch nicht eingerichtet.')}</p>`)
+    }
     if (hash.has('admin')) return admin()
     if (catalog.ready && hash.has('book')) {
       const service = serviceBySlug(hash.get('book'))
