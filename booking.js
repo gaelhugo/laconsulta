@@ -10,6 +10,7 @@ const local = ['127.0.0.1','localhost'].includes(location.hostname)
 const hosted = local || location.hostname.endsWith('.workers.dev')
 const origin = hosted ? location.origin : import.meta.env.VITE_BOOKING_ORIGIN
 const hash = new URLSearchParams(location.hash.slice(1))
+addEventListener('hashchange', () => location.reload())
 if (['login','confirm','manage'].some(key => hash.has(key))) {
   history.replaceState(null, '', location.pathname + location.search)
 }
