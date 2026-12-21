@@ -136,3 +136,6 @@ dialog button:disabled { cursor:progress }
 
 .stars { position:relative; display:inline-block; color:var(--line,#ddd); white-space:nowrap; letter-spacing:.08em; font-size:.95em }
 .stars i { position:absolute; top:0; left:0; overflow:hidden; color:#e8a33d; font-style:normal; white-space:nowrap }
+
+blockquote .reply { margin:.7em 0 .3em 1.2rem; padding-left:.9rem; border-left:2px solid var(--line); font-size:.9rem; color:#211136b3 }
+blockquote .reply span { display:block; margin-bottom:.15em; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:#21113680 }
