@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "laconsulta-api",
+  "main": "worker.js",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": true },
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "PUBLIC_ORIGIN": "https://laconsulta-api.laconsulta-ch.workers.dev",
+    "PREVIEW_REQUIRED": "true",
+    "ADMINS": "***REMOVED***,***REMOVED***"
+  },
+  "compatibility_date": "2026-01-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "laconsulta-eu",
+      "database_id": "6b168459-a906-45ed-86a0-d6b62e6f5191"
+    }
+  ]
+}

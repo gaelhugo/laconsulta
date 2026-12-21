@@ -1,0 +1,210 @@
+import { clock, earliest } from './schedule.js'
+import { setupAdmin } from './admin.js'
+
+const html = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const dialog = document.querySelector('dialog')
+const q = selector => dialog.querySelector(selector)
+const money = cents => `${Number((cents / 100).toFixed(2))} CHF`
+const values = form => Object.fromEntries(new FormData(form))
+const local = ['127.0.0.1','localhost'].includes(location.hostname)
+const hosted = local || location.hostname.endsWith('.workers.dev')
+const origin = hosted ? location.origin : import.meta.env.VITE_BOOKING_ORIGIN
+const hash = new URLSearchParams(location.hash.slice(1))
+if (['login','confirm','manage'].some(key => hash.has(key))) {
+  history.replaceState(null, '', location.pathname + location.search)
+}
+
+async function api(path, body) {
+  const response = await fetch(`${origin}/api/${path}`, body ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  } : {})
+  const data = await response.json()
+  if (!response.ok) throw new Error(data.error)
+  return data
+}
+
+export async function setupBooking({ t, services, weekdays, salon }) {
+  const lang = document.documentElement.lang
+  const errors = {
+    invalid: t('Vérifie les champs du formulaire.', 'Bitte überprüfe deine Eingaben.'),
+    slot_conflict: t('Ce créneau a changé ou est occupé. Actualise la date.', 'Der Termin ist nicht mehr verfügbar. Bitte Datum neu wählen.'),
+    expired: t('Lien expiré ou déjà utilisé.', 'Dieser Link ist abgelaufen oder wurde bereits verwendet.'),
+    late: t('Moins de 48 h : appelle le cabinet.', 'Weniger als 48 Stunden: Bitte ruf uns an.'),
+    rate_limit: t('Trop de demandes. Réessaie dans 15 min.', 'Zu viele Anfragen. Bitte in 15 Minuten erneut versuchen.'),
+    offline: t('Les réservations directes sont momentanément indisponibles.', 'Direktbuchung momentan nicht möglich.')
+  }
+  function show(title, body) {
+    dialog.classList.remove('wide')
+    dialog.innerHTML = `<div class="heading"><small>La Consulta · Fribourg</small>
+      <button id="close" aria-label="${t('Fermer','Schliessen')}">✕</button></div>
+      <h2>${html(title)}</h2>${body}<p role="alert"></p>`
+    q('#close').onclick = () => dialog.close()
+    if (!dialog.open) dialog.showModal()
+    dialog.scrollTop = 0
+  }
+  dialog.onclose = () => { dialog.replaceChildren() }
+  function fail(error) {
+    const message = errors[error.message] || t('Service indisponible, réessaie plus tard.', 'Dienst nicht verfügbar. Bitte später erneut versuchen.')
+    if (q('[role=alert]') && dialog.open) q('[role=alert]').textContent = message
+    else show('La Consulta', `<p>${message}</p><a href="${salon}">Salonkee ↗</a>`)
+  }
+  function submit(handler) {
+    const form = q('form')
+    form.onsubmit = async event => {
+      event.preventDefault()
+      const button = event.submitter || form.querySelector('[type=submit]')
+      if (button.disabled) return
+      button.disabled = true
+      try { await handler(values(form)) } catch (error) { fail(error) }
+      finally { button.disabled = false }
+    }
+  }
+  const privacy = t(
+    'La Consulta, Impasse des Dentellières 3, 1700 Fribourg, utilise ton nom, ton téléphone, ton e-mail et le soin choisi pour organiser ton rendez-vous et ses rappels. Cloudflare traite la réservation (base D1 dans l’UE) et Infomaniak les e-mails. Les demandes non confirmées expirent après 15 minutes. Les avis sont facultatifs et publiés sous le nom choisi après modération. Ne communique pas de données médicales. Pour consulter, corriger ou supprimer tes données : reservation@laconsulta.ch.',
+    'La Consulta, Impasse des Dentellières 3, 1700 Fribourg, verwendet Name, Telefonnummer, E-Mail und Behandlung für deinen Termin und Erinnerungen. Cloudflare verarbeitet Buchungen (D1 in der EU), Infomaniak die E-Mails. Unbestätigte Anfragen verfallen nach 15 Minuten. Bewertungen sind freiwillig und werden nach Prüfung unter deinem gewählten Namen veröffentlicht. Keine medizinischen Angaben. Auskunft, Berichtigung oder Löschung: reservation@laconsulta.ch.')
+  const privacyTitle = t('Confidentialité', 'Datenschutz')
+  document.querySelector('#privacy').onclick = () => show(privacyTitle, `<p>${privacy}</p>`)
+  if (!origin) return
+  let catalog
+  try {
+    catalog = await api('catalog')
+  } catch {
+    if (hosted && (hash.has('book') || hash.has('admin') || hash.has('login') || hash.has('manage') || hash.has('confirm'))) fail(new Error('offline'))
+    return
+  }
+  function renderCatalog(data) {
+    catalog = data
+    document.querySelectorAll('[data-service]').forEach((link, i) => {
+      const service = data.services[i]
+      link.previousElementSibling.textContent = money(service.price_centimes)
+      link.previousElementSibling.previousElementSibling.textContent = `${service.duration} min`
+      if (!data.ready) return
+      link.textContent = t('Choisir ↗','Wählen ↗')
+      link.href = `${origin}/?lang=${lang}#book=${i}`
+      if (hosted) link.onclick = e => { e.preventDefault(); choose(i) }
+    })
+    document.querySelectorAll('footer .row span').forEach((row, index) => {
+      row.textContent = data.hours.filter(h => h.weekday === (index + 1) % 7)
+        .map(h => `${clock(h.start_min)} – ${clock(h.end_min)}`).join(' / ') || t('Fermé','Geschlossen')
+    })
+    const verified = document.querySelector('#verified')
+    verified.innerHTML = data.reviews.map(r => `<blockquote>
+      <strong>${html(r.alias)} · ${((r.result+r.atmosphere+r.welcome)/3).toFixed(1)} / 5</strong>
+      <p>${html(r.comment)}</p>${r.reply ? `<p>La Consulta — ${html(r.reply)}</p>` : ''}
+      <small>${t('Séance vérifiée','Verifizierter Besuch')} · ${new Date(r.created*1000).toLocaleDateString(lang)}</small></blockquote>`).join('')
+  }
+  renderCatalog(catalog)
+  if (!catalog.ready) {
+    if (hosted && location.hash) fail(new Error('offline'))
+    return
+  }
+  const adminLink = document.querySelector('#admin')
+  adminLink.hidden = false
+  adminLink.href = `${origin}/?lang=${lang}#admin`
+  if (!hosted) return
+
+  const admin = setupAdmin({ api, t, services, weekdays, html, q, show, submit, fail, renderCatalog })
+  adminLink.onclick = event => { event.preventDefault(); admin() }
+  const manage = (action, data) => api('manage', { token: hash.get('manage'), action, ...data })
+  const finish = (title, message) => show(title, `<p>${message}</p>`)
+  const changed = () => finish(t('Rendez-vous modifié','Termin geändert'), t('Tu recevras un e-mail.', 'Du erhältst eine E-Mail.'))
+  function choose(index, existing, date = earliest().slice(0, 10)) {
+    const service = catalog.services[index]
+    show(services[index], `<p>${service.duration} min · ${money(service.price_centimes)} · Europe/Zurich</p>
+      <label>${t('Date du soin','Datum')}<input type="date" min="${earliest().slice(0,10)}" value="${date}"></label>
+      <div class="slots" aria-live="polite"></div>
+      <button id="next">${t('Jour suivant','Nächster Tag')} →</button>`)
+    const field = q('input')
+    const grid = q('.slots')
+    async function refresh() {
+      const day = field.value
+      grid.textContent = '…'
+      if (!day || !field.validity.valid) { grid.textContent = errors.invalid; return }
+      try {
+        const result = existing ? await manage('slots', { date: day })
+          : await api(`availability?date=${day}&service=${service.slug}`)
+        if (field.value !== day || !grid.isConnected) return
+        grid.textContent = ''
+        if (!result.slots.length) grid.innerHTML = `<p>${t('Aucune disponibilité ce jour-là.', 'An diesem Tag ist kein Termin frei.')}</p>`
+        for (const time of result.slots) {
+          const button = document.createElement('button')
+          button.textContent = time
+          button.onclick = () => details(index, day, time, existing)
+          grid.append(button)
+        }
+      } catch (error) { fail(error) }
+    }
+    field.onchange = refresh
+    q('#next').onclick = () => { field.stepUp(); refresh() }
+    refresh()
+  }
+
+  function details(index, date, time, existing) {
+    show(services[index], `<button id="back">← ${date} · ${time}</button>
+      <p>${money(catalog.services[index].price_centimes)} · ${t('Espèces ou TWINT', 'Bar oder TWINT')}</p>
+      <form>${existing ? '' : `
+        <label>${t('Prénom','Vorname')}<input autocomplete="given-name" name="first" required maxlength="80"></label>
+        <label>${t('Nom','Nachname')}<input autocomplete="family-name" name="last" required maxlength="80"></label>
+        <label>E-mail<input autocomplete="email" name="email" type="email" required maxlength="254"></label>
+        <label>${t('Téléphone','Telefon')}<input name="phone" autocomplete="tel" type="tel" minlength="7" maxlength="32" required></label>
+        <details><summary>${privacyTitle}</summary><p>${privacy}</p></details>`}
+        <label><input type="checkbox" required> ${t('J’accepte que toute annulation à moins de 48 h soit facturée intégralement.',
+          'Bei Absage weniger als 48 Stunden vorher akzeptiere ich die volle Gebühr.')}</label>
+        <button type="submit" class="pill primary">${existing ? t('Déplacer le rendez-vous','Termin verschieben') : t('Recevoir le lien par e-mail','Link per E-Mail erhalten')}</button>
+      </form>`)
+    q('#back').onclick = () => choose(index, existing, date)
+    submit(async data => {
+      if (existing) {
+        await manage('move', { date, time, version: existing.version })
+        return changed()
+      }
+      await api('book', { ...data, lang, time, date, service: index+1, accept: true })
+      finish(t('Vérifie tes e-mails','Prüfe deine E-Mails'), t('Le créneau est réservé pendant 15 minutes. Ouvre le lien pour confirmer.',
+        'Der Termin bleibt 15 Minuten reserviert. Öffne den Link zur Bestätigung.'))
+    })
+  }
+  function review() {
+    show(t('Ton avis','Deine Bewertung'), `<form>
+      ${['result','atmosphere','welcome'].map((key,i) => `<label>${[t('Résultat','Ergebnis'),t('Ambiance','Atmosphäre'),t('Accueil','Empfang')][i]}
+      <select name="${key}" required><option value="">—</option>${[5,4,3,2,1].map(n => `<option value="${n}">${n} / 5</option>`).join('')}</select></label>`).join('')}
+      <label>${t('Prénom ou pseudo','Name oder Alias')}<input name="alias" required maxlength="40"></label>
+      <label>${t('Commentaire sans donnée médicale','Kommentar ohne medizinische Angaben')}<input name="comment" maxlength="1000" required></label>
+      <label><input type="checkbox" required> ${t('J’accepte la publication de mon avis.', 'Ich stimme der Veröffentlichung zu.')}</label>
+      <button type="submit" class="pill">${t('Envoyer','Senden')}</button></form>`)
+    submit(async data => {
+      await manage('review', { ...data, consent:true, result:+data.result, atmosphere:+data.atmosphere, welcome:+data.welcome })
+      finish(t('Merci !','Danke!'), t('Ton avis sera relu avant publication.', 'Deine Bewertung wird vor der Veröffentlichung geprüft.'))
+    })
+  }
+  try {
+    if (hash.has('admin')) return admin()
+    if (hash.has('book') && /^[0-5]$/.test(hash.get('book'))) choose(Number(hash.get('book')))
+    if (hash.has('login') || hash.has('confirm')) {
+      const login = hash.has('login')
+      show(login ? 'Administration' : t('Ton rendez-vous','Dein Termin'), `<form><button type="submit" class="pill primary">
+        ${login ? t('Se connecter','Anmelden') : t('Confirmer mon rendez-vous', 'Termin bestätigen')}</button></form>`)
+      submit(async () => {
+        await api(login ? 'session' : 'confirm', { token: hash.get(login ? 'login' : 'confirm') })
+        if (login) return admin()
+        finish(t('Rendez-vous confirmé','Termin bestätigt'), t('Tu recevras un e-mail avec ton lien de gestion.', 'Du erhältst eine E-Mail zur Terminverwaltung.'))
+      })
+    }
+    if (hash.has('manage')) {
+      const a = await manage('view')
+      if (a.review) return review()
+      show(services[a.service-1], `<p>${html(a.date)} · ${html(a.time)}</p>${a.editable
+        ? `<button id="move">${t('Modifier','Ändern')}</button> <button id="cancel">${t('Annuler le rendez-vous','Termin absagen')}</button>`
+        : `<a href="tel:+41791030284">${t('Contacter le cabinet','Praxis anrufen')} ↗</a>`}`)
+      if (a.editable) {
+        q('#move').onclick = () => choose(a.service-1, a, a.date)
+        q('#cancel').onclick = async () => {
+          if (!confirm(t('Confirmer l’annulation ?', 'Termin wirklich absagen?'))) return
+          try {
+            await manage('cancel', { version: a.version })
+            finish(t('Rendez-vous annulé','Termin abgesagt'), `${a.date} · ${a.time}`)
+          } catch (error) { fail(error) }
+        }
+      }
+    }
+  } catch (error) { fail(error) }
+}
