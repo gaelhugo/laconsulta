@@ -60,7 +60,7 @@ test('limits, confirmation, reminders, rescheduling and cancellation', async () 
   assert.equal(mail.find(m => m.attachments.length).attachments[0].filename, 'La-Consulta.ics')
   const manage = { token: token('manage'), version: 1 }
   assert.equal((await call('manage', { ...manage, action: 'move', date: booking.date, time: '09:30' })).status, 200)
-  assert.equal(db.prepare('SELECT count(*) AS n FROM outbox').get().n, 2)
+  assert.equal(db.prepare(`SELECT count(*) AS n FROM outbox WHERE event='24h'`).get().n, 1)
   assert.equal((await call('manage', { ...manage, action: 'cancel' })).status, 409)
   assert.equal((await call('manage', { ...manage, action: 'cancel', version: 2 })).status, 200)
   assert.equal(db.prepare('SELECT count(*) AS n FROM outbox').get().n, 0)

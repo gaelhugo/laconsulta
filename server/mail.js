@@ -58,8 +58,7 @@ async function deliver(env, job) {
     cancel: t('Rendez-vous annulé', 'Termin abgesagt'),
     move: t('Rendez-vous modifié', 'Termin verschoben'),
     review: t('Ton avis sur La Consulta', 'Deine Bewertung für La Consulta'),
-    '24h': t('Rappel de rendez-vous', 'Terminerinnerung'),
-    '48h': t('Rappel de rendez-vous', 'Terminerinnerung')
+    '24h': t('Rappel de rendez-vous', 'Terminerinnerung')
   }[job.event]
   const lines = [subject, when]
   if (job.event !== 'cancel') {
