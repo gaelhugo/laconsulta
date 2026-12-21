@@ -28,6 +28,8 @@ function login(error = '', status = 200) {
       ${error ? `<p role="alert">${error}</p>` : ''}<button>Se connecter →</button>
     </form></html>`, { status, headers: {
     ...privateHeaders, 'Content-Type': 'text/html; charset=utf-8',
+    // Chromium sends Origin: null for a form POST under no-referrer.
+    'Referrer-Policy': 'same-origin',
     'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
   } })
 }
