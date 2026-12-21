@@ -18,7 +18,8 @@ const TOKEN_KEYS = { preview: 'consulta-preview', admin: 'consulta-admin' }
 async function api(path, body, scope = 'preview') {
   const headers = {}
   if (body) headers['Content-Type'] = 'application/json'
-  const token = localStorage.getItem(TOKEN_KEYS[scope]) || localStorage.getItem(TOKEN_KEYS.admin)
+  const token = localStorage.getItem(TOKEN_KEYS[scope]) ||
+    localStorage.getItem(TOKEN_KEYS.preview) || localStorage.getItem(TOKEN_KEYS.admin)
   if (token) headers['Authorization'] = `Bearer ${token}`
   const response = await fetch(`${origin}/api/${path}`, body ? {
     method: 'POST', headers, body: JSON.stringify(body)
