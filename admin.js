@@ -1,5 +1,5 @@
-import { clock } from './schedule.js'
 import { createPlanner } from './agenda.js'
+import { renderSettings, renderReviews } from './admin-panels.js'
 
 export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, fail, renderCatalog, errors }) {
   let panel = 'agenda'
@@ -7,7 +7,8 @@ export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, 
   let refresh
   const call = (action, params) => api('admin', { action, ...params })
   const planner = createPlanner({ t, services, weekdays, html, q, call, load, errors })
-  const save = t('Enregistrer','Speichern')
+  const dialog = document.querySelector('dialog')
+  const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), reviews:t('Avis','Bewertungen') }
 
   function login() {
     show('Administration', `<form><label>E-mail<input type="email" name="email" autocomplete="email" required></label>
@@ -18,51 +19,34 @@ export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, 
         'Falls die Adresse berechtigt ist, erhältst du einen Link für 10 Minuten.')}</p>`)
     })
   }
-  function reviews(data) {
-    if (!data.reviews.length) q('#body').textContent = t('Aucun avis.', 'Keine Bewertungen.')
-    for (const r of data.reviews) {
-      const form = document.createElement('form')
-      form.className = 'entry'
-      form.innerHTML = `<strong>${html(r.alias)} · ${r.result} / ${r.atmosphere} / ${r.welcome}</strong><p>${html(r.comment)}</p>
-        <label>${t('Réponse','Antwort')}<input maxlength="600" name="reply" value="${html(r.reply)}"></label>
-        <label><input type="checkbox" name="publish" ${r.published ? 'checked' : ''}> ${t('Publier','Veröffentlichen')}</label>
-        <button class="pill">${save}</button>`
-      form.onsubmit = async event => {
-        event.preventDefault()
-        try {
-          await call('moderate', { id:r.appointment, reply:form.elements.reply.value, publish:form.elements.publish.checked })
-          renderCatalog(await api('catalog'))
-          await load()
-        } catch (error) { fail(error) }
+  function mount() {
+    if (dialog.open && dialog.classList.contains('planner')) return
+    const day = new Intl.DateTimeFormat('fr-CH', { day:'numeric', timeZone:'Europe/Zurich' }).format(new Date())
+    dialog.classList.add('planner')
+    dialog.innerHTML = `<div class="toolbar">
+      <div class="planner-brand"><b>${day}</b>La Consulta</div>
+      ${Object.entries(panels).map(([id,label]) => `<button id="${id}" aria-controls="body">${label}</button>`).join('')}
+      <button id="logout">${t('Déconnexion','Abmelden')}</button>
+      <button id="close" aria-label="${t('Fermer','Schliessen')}">✕</button>
+      </div><div id="body"></div><p role="alert"></p>`
+    for (const key of Object.keys(panels)) {
+      q('#'+key).onclick = () => {
+        if (key === panel) return
+        panel = key
+        load()
       }
-      q('#body').append(form)
     }
+    q('#logout').onclick = async () => {
+      try { await call('logout'); clearTimeout(refresh); requestId++; login() } catch (error) { fail(error) }
+    }
+    q('#close').onclick = () => dialog.close()
+    dialog.onclose = () => { clearTimeout(refresh); requestId++; dialog.replaceChildren() }
+    if (!dialog.open) dialog.showModal()
   }
-  async function settings() {
-    const data = await api('catalog')
-    if (!q('#body') || panel !== 'settings') return
-    q('#body').innerHTML = `<form><h3>CHF</h3>
-      ${data.services.map((item,i) => `<label class="rate">${services[i]}<input name="price${i}" type="number" min="0" step=".01" value="${item.price_centimes/100}" required></label>`).join('')}
-      <p class="notice">${t('Horaires : 08:00-11:45, 13:30-16:00. Laisser vide si fermé. Les rendez-vous existants sont conservés.',
-        'Zeiten: 08:00-11:45, 13:30-16:00. Leer = geschlossen. Bestehende Termine bleiben erhalten.')}</p>
-      ${[1,2,3,4,5,6,0].map(day => `<label>${weekdays[day]}<input name="day${day}" value="${data.hours.filter(h => h.weekday === day).map(h => `${clock(h.start_min)}-${clock(h.end_min)}`).join(', ')}"></label>`).join('')}
-      <button type="submit" class="pill primary">${save}</button></form>`
-    submit(async fields => {
-      const prices = services.map((_,i) => Math.round(Number(fields[`price${i}`])*100))
-      const hours = weekdays.flatMap((_,weekday) => {
-        const value = fields[`day${weekday}`].trim()
-        if (!value) return []
-        return value.split(',').map(range => {
-          const match = range.trim().match(/^([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)$/)
-          if (!match) throw new Error('invalid')
-          return { weekday, start_min:match[1]*60 + Number(match[2]), end_min:match[3]*60 + Number(match[4]) }
-        })
-      })
-      await call('settings', { prices, hours })
-      renderCatalog(await api('catalog'))
-      panel = 'agenda'
-      await load()
-    })
+
+  async function save(action, fields) {
+    await call(action, fields)
+    renderCatalog(await api('catalog'))
   }
   const busy = () => document.hidden || q('.event-dialog, .rubberband, :focus-visible')
   async function load(background = false) {
@@ -70,29 +54,27 @@ export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, 
     const id = ++requestId
     try {
       const [from,to] = planner.range()
-      const data = await call('list', { from, to })
+      const [data, catalog] = await Promise.all([
+        call('list', { from, to }),
+        panel === 'settings' ? api('catalog') : null
+      ])
       if (id !== requestId) return
       if (background === true && busy()) {
         refresh = setTimeout(() => load(true), 15000)
         return
       }
       planner.rememberScroll()
-      show('Administration', `<div class="toolbar">
-        <button id="agenda">Agenda</button><button id="settings">${t('Tarifs & horaires','Preise & Zeiten')}</button>
-        <button id="reviews">${t('Avis','Bewertungen')}</button>
-        <button id="logout">${t('Déconnexion','Abmelden')}</button></div><div id="body"></div>`)
-      const dialog = document.querySelector('dialog')
-      dialog.classList.add('wide')
-      dialog.onclose = () => { clearTimeout(refresh); requestId++; dialog.replaceChildren() }
-      for (const id of ['agenda','settings','reviews']) {
-        q('#'+id).onclick = () => { panel = id; load() }
-        q('#'+id).classList.toggle('selected', panel === id)
+      mount()
+      q('[role=alert]').textContent = ''
+      for (const key of Object.keys(panels)) {
+        q('#'+key).classList.toggle('selected', panel === key)
+        q('#'+key).setAttribute('aria-pressed', String(panel === key))
       }
-      q('#logout').onclick = async () => {
-        try { await call('logout'); login() } catch (error) { fail(error) }
-      }
-      if (panel === 'settings') await settings()
-      else if (panel === 'reviews') reviews(data)
+      const root = q('#body')
+      root.dataset.panel = panel
+      const options = { root, t, html, save, fail, title:panels[panel] }
+      if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services })
+      else if (panel === 'reviews') renderReviews({ ...options, reviews:data.reviews })
       else {
         planner.render(data)
         function refreshIdle() {
@@ -105,6 +87,7 @@ export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, 
       }
     } catch (error) {
       if (id !== requestId) return
+      panel = q('#body')?.dataset.panel || 'agenda'
       if (error.message === 'login') login()
       else fail(error)
     }

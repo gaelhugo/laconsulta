@@ -217,11 +217,6 @@ export function createPlanner({ t, services, weekdays, html, q, call, load, erro
     const heading = view === 'month' ? month.format(new Date(date)) : view === 'day'
       ? longDate.format(new Date(date)) : shortDate.formatRange(new Date(from), new Date(to))
     const root = q('#body')
-    const dialog = root.closest('dialog')
-    dialog.classList.add('planner')
-    const toolbar = q('.toolbar')
-    toolbar.insertAdjacentHTML('afterbegin', `<div class="planner-brand"><b>${number(today())}</b>La Consulta</div>`)
-    toolbar.append(q('#close'))
     root.innerHTML = `<aside>
         <div class="mini"></div>
         <h3>${t('Légende','Legende')}</h3>
