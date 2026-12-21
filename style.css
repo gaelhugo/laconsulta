@@ -99,7 +99,7 @@ input:not([type=checkbox]), select { display:block; width:100%; background:white
 .don-hero { display:none !important }
 @media(max-width:850px) {
   nav { display:none }
-  .don-hero:not([hidden]) { display:block !important; width:fit-content; margin:0 auto; padding:.45em 1.15em;
+  .don-hero:not([hidden]) { display:block !important; width:fit-content; margin:1.1rem auto .4rem; padding:.5em 1.2em;
     border-radius:99px; background:#36244d0d; font-size:.8rem; letter-spacing:.02em; color:#211136b3; text-decoration:none }
   .don-hero:not([hidden])::before { content:'✦'; margin-right:.45em; font-size:.85em; opacity:.7 }
   .hero { grid-template-columns:1fr; gap: 28px }
