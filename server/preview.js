@@ -60,6 +60,7 @@ async function authenticate(request, env, url) {
 
 export async function gate(request, env) {
   const url = new URL(request.url)
+  if (url.pathname.startsWith('/api/')) return null
   if (env.PREVIEW_REQUIRED !== 'false') {
     if (url.pathname === '/' && request.method === 'POST') return authenticate(request, env, url)
     const token = request.headers.get('Cookie')?.split(/;\s*/).find(c => c.startsWith(`${name}=`))?.slice(name.length+1)
@@ -70,7 +71,6 @@ export async function gate(request, env) {
       return new Response(null, { status: 401, headers: privateHeaders })
     }
   }
-  if (url.pathname.startsWith('/api/')) return null
   const response = await env.ASSETS.fetch(request)
   if (env.PREVIEW_REQUIRED === 'false') return response
   const result = new Response(response.body, response)

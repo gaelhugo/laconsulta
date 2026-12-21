@@ -39,6 +39,19 @@ dialog.planner .admin-panel button.panel-primary:hover { background:#11489a }
 dialog.planner .weekday button { width:32px; height:32px; font-size:20px; color:var(--secondary) }
 dialog.planner .weekday .add-window { color:var(--blue); background:var(--light) }
 dialog.planner .weekday .add-window:hover { background:#d3e4ff }
+.service-cards { display:grid; gap:14px; margin:6px 0 14px }
+.service-card { border:1px solid var(--rule); border-radius:9px; padding:12px; background:#fbfcfe }
+.service-card.removed { display:none }
+.svc-head { display:grid; grid-template-columns:1fr 32px; gap:8px }
+.service-card input.svc-title { font-weight:600; font-size:15px }
+.service-card .svc-line { margin-top:7px; width:100%; font-size:13px }
+.svc-nums { display:flex; flex-wrap:wrap; gap:14px; margin-top:10px; align-items:end }
+.svc-nums label { display:flex; align-items:center; gap:5px; font-size:12px; color:var(--secondary); margin:0; font-weight:550; white-space:nowrap }
+.svc-nums input[type=number] { width:76px; text-align:right }
+.svc-nums select { padding:8px 6px; border:1px solid #c4cddb; border-radius:7px; font-size:13px; color:var(--text); background:white }
+dialog.planner .service-card button.svc-del { width:32px; height:34px; font-size:20px; color:#a52a32 }
+dialog.planner button.add-service { color:var(--blue); background:var(--light); padding:9px 14px; font-weight:600 }
+dialog.planner button.add-service:hover { background:#d3e4ff }
 .review-list { max-width:880px; gap:16px }
 .review-title span, .scores { font-size:13px; color:var(--secondary) }
 .review-title strong { margin-left:auto; color:var(--blue) }

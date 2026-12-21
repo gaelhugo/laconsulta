@@ -58,10 +58,10 @@ document.querySelector('main').innerHTML = `
   </section>
   <section id="soins" class="wrap">
     <div class="heading"><h2>${star} ${care}</h2><a href="${salon}">${t('Réserver sur', 'Buchen über')} Salonkee ↗</a></div>
-    ${services.map((name, i) => `<article>
+    <div id="service-list">${services.map((name, i) => `<article>
       <img src="${photos[[1,4,2,3,0,6][i]]}" alt="" loading="lazy">
       <h3>${name}</h3><span>${durations[i]} min</span><strong>120 CHF</strong>${appointment(i)}
-    </article>`).join('')}
+    </article>`).join('')}</div>
     <p>${t('Paiement sur place en espèces ou par TWINT. Toute annulation à moins de 48 h du rendez-vous est facturée intégralement.',
       'Bezahlung vor Ort in bar oder per TWINT. Bei Absage weniger als 48 Stunden vor dem Termin wird der volle Betrag fällig.')}</p>
   </section>
@@ -111,4 +111,4 @@ document.querySelectorAll('.controls button').forEach((button, i) => {
     document.querySelector('output').textContent = `0${current + 1} / 07`
   }
 })
-setupBooking({ t, services, weekdays, salon })
+setupBooking({ t, weekdays, salon, photos })

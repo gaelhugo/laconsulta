@@ -76,6 +76,7 @@ article { display:grid; grid-template-columns: 90px 1fr 80px 90px auto; align-it
 article img { width:90px; height:72px; object-fit:cover; border-radius:14px }
 h3 { font-size:clamp(1.1rem,1.55vw,1.5rem); font-weight:500; line-height:1.28 }
 article:last-of-type { border-bottom:1px solid var(--line) }
+article h3 .service-desc { display:block; font-family:'DM Sans Variable',sans-serif; font-size:.78rem; font-weight:400; opacity:.72; margin-top:.3em; letter-spacing:0 }
 .wrap > p { font-size:.92rem }
 .columns { gap:7vw }
 .columns > img { width:100%; border-radius: 24px }

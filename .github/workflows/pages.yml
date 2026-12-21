@@ -40,8 +40,8 @@ jobs:
           npx wrangler deploy
       - uses: actions/upload-pages-artifact@v5
         with:
-          # Pages cannot enforce the preview login; never publish the Worker assets here.
-          path: gateway
+          # laconsulta.ch serves the SPA; the Worker is only a background API (workers.dev never appears in URLs).
+          path: dist
 
   deploy:
     if: github.ref == 'refs/heads/main'

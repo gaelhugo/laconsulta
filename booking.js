@@ -14,16 +14,25 @@ if (['login','confirm','manage'].some(key => hash.has(key))) {
   history.replaceState(null, '', location.pathname + location.search)
 }
 
-async function api(path, body) {
+const TOKEN_KEYS = { preview: 'consulta-preview', admin: 'consulta-admin' }
+async function api(path, body, scope = 'preview') {
+  const headers = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  const token = localStorage.getItem(TOKEN_KEYS[scope]) || localStorage.getItem(TOKEN_KEYS.admin)
+  if (token) headers['Authorization'] = `Bearer ${token}`
   const response = await fetch(`${origin}/api/${path}`, body ? {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
-  } : {})
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error)
+    method: 'POST', headers, body: JSON.stringify(body)
+  } : { headers })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    const error = new Error(data.error || 'offline')
+    error.status = response.status
+    throw error
+  }
   return data
 }
 
-export async function setupBooking({ t, services, weekdays, salon }) {
+export async function setupBooking({ t, weekdays, salon, photos }) {
   const lang = document.documentElement.lang
   const errors = {
     invalid: t('Vérifie les champs du formulaire.', 'Bitte überprüfe deine Eingaben.'),
@@ -65,23 +74,66 @@ export async function setupBooking({ t, services, weekdays, salon }) {
   const privacyTitle = t('Confidentialité', 'Datenschutz')
   document.querySelector('#privacy').onclick = () => show(privacyTitle, `<p>${privacy}</p>`)
   if (!origin) return
+
+  function previewLogin() {
+    return new Promise(resolve => {
+      show(t('Accès privé', 'Privater Zugang'), `<form>
+        <label>${t('Identifiant', 'Benutzername')}<input name="username" autocomplete="username" maxlength="64" required></label>
+        <label>${t('Mot de passe', 'Passwort')}<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+        <button type="submit" class="pill primary">${t('Se connecter', 'Anmelden')}</button></form>`)
+      q('#close').remove()
+      dialog.oncancel = event => event.preventDefault()
+      const form = q('form')
+      form.onsubmit = async event => {
+        event.preventDefault()
+        const data = Object.fromEntries(new FormData(form))
+        try {
+          const result = await api('preview', data)
+          localStorage.setItem(TOKEN_KEYS.preview, result.token)
+          dialog.close()
+          resolve()
+        } catch (error) {
+          q('[role=alert]').textContent = error.status === 429
+            ? t('Trop de tentatives. Réessaie en 15 minutes.', 'Zu viele Versuche. In 15 Minuten erneut versuchen.')
+            : t('Identifiant ou mot de passe incorrect.', 'Falsche Daten.')
+        }
+      }
+    })
+  }
+
+  const titleOf = s => s ? t(s.title_fr, s.title_de || s.title_fr) : t('Prestation', 'Behandlung')
+  const detailOf = s => s ? t(s.details_fr, s.details_de) : ''
   let catalog
   try {
     catalog = await api('catalog')
-  } catch {
-    if (hosted && (hash.has('book') || hash.has('admin') || hash.has('login') || hash.has('manage') || hash.has('confirm'))) fail(new Error('offline'))
-    return
+  } catch (error) {
+    if (error.status === 401 && error.message === 'preview') {
+      await previewLogin()
+      try {
+        catalog = await api('catalog')
+      } catch (e2) {
+        fail(e2)
+        return
+      }
+    } else {
+      if (hash.has('book') || hash.has('admin') || hash.has('login') || hash.has('manage') || hash.has('confirm')) fail(new Error('offline'))
+      return
+    }
   }
   function renderCatalog(data) {
     catalog = data
-    document.querySelectorAll('[data-service]').forEach((link, i) => {
-      const service = data.services[i]
-      link.previousElementSibling.textContent = money(service.price_centimes)
-      link.previousElementSibling.previousElementSibling.textContent = `${service.duration} min`
+    const list = document.querySelector('#service-list')
+    list.innerHTML = data.services.map((service, i) => `<article>
+      <img src="${photos[service.photo >= 0 ? service.photo : i % photos.length]}" alt="" loading="lazy">
+      <h3>${html(titleOf(service))}${detailOf(service) ? `<small class="service-desc">${html(detailOf(service))}</small>` : ''}</h3><span>${service.duration} min</span><strong>${money(service.price_centimes)}</strong>
+      <a class="pill" data-service="${service.slug}" href="${data.ready ? `?lang=${lang}#book=${service.slug}` : salon}">${data.ready ? t('Choisir ↗','Wählen ↗') : 'Salonkee ↗'}</a>
+    </article>`).join('')
+    list.querySelectorAll('[data-service]').forEach(link => {
       if (!data.ready) return
-      link.textContent = t('Choisir ↗','Wählen ↗')
-      link.href = `${origin}/?lang=${lang}#book=${i}`
-      if (hosted) link.onclick = e => { e.preventDefault(); choose(i) }
+      link.onclick = e => {
+        e.preventDefault()
+        choose(catalog.services.find(s => s.slug === link.dataset.service))
+      }
     })
     document.querySelectorAll('footer .row span').forEach((row, index) => {
       row.textContent = data.hours.filter(h => h.weekday === (index + 1) % 7)
@@ -95,22 +147,23 @@ export async function setupBooking({ t, services, weekdays, salon }) {
   }
   renderCatalog(catalog)
   if (!catalog.adminReady) {
-    if (hosted && location.hash) fail(new Error('offline'))
+    if (location.hash) fail(new Error('offline'))
     return
   }
   const adminLink = document.querySelector('#admin')
   adminLink.hidden = false
-  adminLink.href = `${origin}/?lang=${lang}#admin`
-  if (!hosted) return
+  adminLink.href = `?lang=${lang}#admin`
 
-  const admin = setupAdmin({ api, t, services, weekdays, html, q, show, submit, fail, renderCatalog, errors })
+  const adminApi = (path, body) => api(path, body, 'admin')
+  const admin = setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors })
   adminLink.onclick = event => { event.preventDefault(); admin() }
   const manage = (action, data) => api('manage', { token: hash.get('manage'), action, ...data })
   const finish = (title, message) => show(title, `<p>${message}</p>`)
   const changed = () => finish(t('Rendez-vous modifié','Termin geändert'), t('Tu recevras un e-mail.', 'Du erhältst eine E-Mail.'))
-  function choose(index, existing, date = earliest().slice(0, 10)) {
-    const service = catalog.services[index]
-    show(services[index], `<p>${service.duration} min · ${money(service.price_centimes)} · Europe/Zurich</p>
+  const serviceById = id => catalog.services.find(s => s.id === id)
+  const serviceBySlug = slug => catalog.services.find(s => s.slug === slug)
+  function choose(service, existing, date = earliest().slice(0, 10)) {
+    show(titleOf(service), `<p>${service.duration} min · ${money(service.price_centimes)} · Europe/Zurich</p>
       <label>${t('Date du soin','Datum')}<input type="date" min="${earliest().slice(0,10)}" value="${date}"></label>
       <div class="slots" aria-live="polite"></div>
       <button id="next">${t('Jour suivant','Nächster Tag')} →</button>`)
@@ -129,7 +182,7 @@ export async function setupBooking({ t, services, weekdays, salon }) {
         for (const time of result.slots) {
           const button = document.createElement('button')
           button.textContent = time
-          button.onclick = () => details(index, day, time, existing)
+          button.onclick = () => details(service, day, time, existing)
           grid.append(button)
         }
       } catch (error) { fail(error) }
@@ -139,9 +192,9 @@ export async function setupBooking({ t, services, weekdays, salon }) {
     refresh()
   }
 
-  function details(index, date, time, existing) {
-    show(services[index], `<button id="back">← ${date} · ${time}</button>
-      <p>${money(catalog.services[index].price_centimes)} · ${t('Espèces ou TWINT', 'Bar oder TWINT')}</p>
+  function details(service, date, time, existing) {
+    show(titleOf(service), `<button id="back">← ${date} · ${time}</button>
+      <p>${money(service.price_centimes)} · ${t('Espèces ou TWINT', 'Bar oder TWINT')}</p>
       <form>${existing ? '' : `
         <label>${t('Prénom','Vorname')}<input autocomplete="given-name" name="first" required maxlength="80"></label>
         <label>${t('Nom','Nachname')}<input autocomplete="family-name" name="last" required maxlength="80"></label>
@@ -152,13 +205,13 @@ export async function setupBooking({ t, services, weekdays, salon }) {
           'Bei Absage weniger als 48 Stunden vorher akzeptiere ich die volle Gebühr.')}</label>
         <button type="submit" class="pill primary">${existing ? t('Déplacer le rendez-vous','Termin verschieben') : t('Recevoir le lien par e-mail','Link per E-Mail erhalten')}</button>
       </form>`)
-    q('#back').onclick = () => choose(index, existing, date)
+    q('#back').onclick = () => choose(service, existing, date)
     submit(async data => {
       if (existing) {
         await manage('move', { date, time, version: existing.version })
         return changed()
       }
-      await api('book', { ...data, lang, time, date, service: index+1, accept: true })
+      await api('book', { ...data, lang, time, date, service: service.id, accept: true })
       finish(t('Vérifie tes e-mails','Prüfe deine E-Mails'), t('Le créneau est réservé pendant 15 minutes. Ouvre le lien pour confirmer.',
         'Der Termin bleibt 15 Minuten reserviert. Öffne den Link zur Bestätigung.'))
     })
@@ -178,25 +231,32 @@ export async function setupBooking({ t, services, weekdays, salon }) {
   }
   try {
     if (hash.has('admin')) return admin()
-    if (catalog.ready && hash.has('book') && /^[0-5]$/.test(hash.get('book'))) choose(Number(hash.get('book')))
+    if (catalog.ready && hash.has('book')) {
+      const service = serviceBySlug(hash.get('book'))
+      if (service) choose(service)
+    }
     if (hash.has('login') || hash.has('confirm')) {
       const login = hash.has('login')
       show(login ? 'Administration' : t('Ton rendez-vous','Dein Termin'), `<form><button type="submit" class="pill primary">
         ${login ? t('Se connecter','Anmelden') : t('Confirmer mon rendez-vous', 'Termin bestätigen')}</button></form>`)
       submit(async () => {
-        await api(login ? 'session' : 'confirm', { token: hash.get(login ? 'login' : 'confirm') })
-        if (login) return admin()
+        const result = await api(login ? 'session' : 'confirm', { token: hash.get(login ? 'login' : 'confirm') })
+        if (login) {
+          if (result.token) localStorage.setItem(TOKEN_KEYS.admin, result.token)
+          return admin()
+        }
         finish(t('Rendez-vous confirmé','Termin bestätigt'), t('Tu recevras un e-mail avec ton lien de gestion.', 'Du erhältst eine E-Mail zur Terminverwaltung.'))
       })
     }
     if (hash.has('manage')) {
       const a = await manage('view')
       if (a.review) return review()
-      show(services[a.service-1], `<p>${html(a.date)} · ${html(a.time)}</p>${a.editable
+      const svc = serviceById(a.service) || { id: a.service, duration: 0, price_centimes: 0 }
+      show(titleOf(svc), `<p>${html(a.date)} · ${html(a.time)}</p>${a.editable
         ? `<button id="move">${t('Modifier','Ändern')}</button> <button id="cancel">${t('Annuler le rendez-vous','Termin absagen')}</button>`
         : `<a href="tel:+41791030284">${t('Contacter le cabinet','Praxis anrufen')} ↗</a>`}`)
       if (a.editable) {
-        q('#move').onclick = () => choose(a.service-1, a, a.date)
+        q('#move').onclick = () => choose(svc, a, a.date)
         q('#cancel').onclick = async () => {
           if (!confirm(t('Confirmer l’annulation ?', 'Termin wirklich absagen?'))) return
           try {

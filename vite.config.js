@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 const { vars } = JSON.parse(readFileSync(new URL('./wrangler.jsonc', import.meta.url), 'utf8'))
 export default defineConfig({
   define: {
-    'import.meta.env.VITE_BOOKING_ORIGIN': JSON.stringify(vars.PUBLIC_ORIGIN || '')
+    'import.meta.env.VITE_BOOKING_ORIGIN': JSON.stringify(vars.API_ORIGIN || vars.PUBLIC_ORIGIN || '')
   },
   server: {
     proxy: { '/api': 'http://127.0.0.1:8787' },

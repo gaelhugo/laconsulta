@@ -111,6 +111,79 @@ test('time blocks change availability, preserve appointments on conflict and can
   assert.equal((await admin(edit)).status, 409)
 })
 
+test('services can be added, edited, archived or deleted', async () => {
+  const { call, token } = fixture()
+  await call('login', { email: 'admin@example.org' })
+  const { cookie } = await call('session', { token: token('login') })
+  const admin = fields => call('admin', fields, cookie)
+  const list = async () => (await admin({ action:'list', from:'2041-01-01', to:'2041-01-07' })).data.services
+
+  // Add a service and edit an existing one
+  const item = { title_fr:'Nouveau soin', title_de:'Neue Behandlung', details_fr:'Desc', details_de:'',
+    duration:30, price_centimes:5000, position:70, photo:2, active:true }
+  const edit = { id:6, title_fr:'Soin renommé', title_de:'Umbenannt', details_fr:'', details_de:'',
+    duration:70, price_centimes:12000, position:60, photo:-1, active:true }
+  assert.equal((await admin({ action:'services', items:[item,edit], remove:[] })).status, 200)
+  let services = await list()
+  assert.equal(services.length, 7)
+  const added = services.find(s => s.title_fr === 'Nouveau soin')
+  assert.ok(added && added.slug && added.active === 1)
+  assert.equal(services.find(s => s.id === 6).title_fr, 'Soin renommé')
+
+  // A referenced service is archived, an unreferenced one is deleted
+  await call('book', booking)
+  assert.equal((await admin({ action:'services', items:[], remove:[1, added.id] })).status, 200)
+  services = await list()
+  assert.equal(services.find(s => s.id === 1).active, 0)
+  assert.equal(services.find(s => s.id === added.id), undefined)
+
+  // The public catalog only shows active services
+  const catalog = (await call('catalog')).data.services
+  assert.equal(catalog.length, 5)
+  assert.equal(catalog.find(s => s.id === 1), undefined)
+  assert.equal((await call('availability?date=2041-01-01&service=bodhypnosis')).status, 404)
+})
+
+test('cross-site SPA calls use Bearer tokens, OPTIONS and preview login', async () => {
+  const { env, call, token, mail } = fixture()
+  env.PREVIEW_REQUIRED = 'true'
+  env.PREVIEW_PASSWORD = 'secret123'
+  env.PUBLIC_ORIGIN = 'https://laconsulta.ch'
+  const apiUrl = 'https://laconsulta-api.laconsulta-ch.workers.dev/api/'
+  const apiFetch = (path, body, headers = {}) => {
+    const pending = []
+    const req = new Request(apiUrl + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { Origin:'https://laconsulta.ch', 'Content-Type':'application/json', ...headers },
+      body: body ? JSON.stringify(body) : undefined
+    })
+    return worker.fetch(req, env, { waitUntil: t => pending.push(t) })
+      .then(async r => { await Promise.all(pending); return r })
+  }
+  const opt = await worker.fetch(new Request(apiUrl + 'book', {
+    method:'OPTIONS', headers:{ Origin:'https://laconsulta.ch' } }), env)
+  assert.equal(opt.status, 204)
+  assert.equal(opt.headers.get('Access-Control-Allow-Origin'), 'https://laconsulta.ch')
+  assert.match(opt.headers.get('Access-Control-Allow-Headers'), /Authorization/)
+
+  assert.equal((await apiFetch('catalog')).status, 401)
+  const res = await apiFetch('preview', { username:'gael', password:'secret123' })
+  assert.equal(res.status, 200)
+  const { token: tk } = await res.json()
+  assert.equal((await apiFetch('catalog', null, { Authorization:`Bearer ${tk}` })).status, 200)
+
+  assert.equal((await apiFetch('login', { email:'admin@example.org' })).status, 401)
+  await apiFetch('login', { email:'admin@example.org' }, { Authorization:`Bearer ${tk}` })
+  const loginLink = token('login')
+  const sess = await apiFetch('session', { token: loginLink }, { Authorization:`Bearer ${tk}` })
+  assert.equal(sess.status, 200)
+  const { token: adminTk } = await sess.json()
+  const listing = await apiFetch('admin', { action:'list', from:'2041-01-01', to:'2041-01-07' },
+    { Authorization:`Bearer ${adminTk}` })
+  assert.equal(listing.status, 200)
+  assert.equal((await listing.json()).services.length, 6)
+})
+
 test('expiry, 48-hour cutoff and reviews only after attendance', async () => {
   const { db, call, token, env } = fixture()
   await call('book', booking)

@@ -25,7 +25,7 @@ async function slots(env, date, service, exclude = 0, admin = false) {
 
 async function publicData(env) {
   const [services, hours, reviews] = await env.DB.batch([
-    sql(env, 'SELECT * FROM services ORDER BY id'),
+    sql(env, 'SELECT * FROM services WHERE active=1 ORDER BY position,id'),
     sql(env, 'SELECT * FROM opening_hours ORDER BY weekday,start_min'),
     sql(env, `SELECT ${publicReview} FROM reviews WHERE published=1 ORDER BY created DESC LIMIT 100`)
   ])
@@ -39,6 +39,7 @@ async function hold(env, b) {
   check(/^\+?[\d ()-]+$/.test(phone) && phone.replace(/\D/g, '').length >= 7)
   const start = minute(b.time)
   const { item, times } = await slots(env, b.date, b.service)
+  check(item.active, 'unknown_service', 404)
   check(times.includes(start), 'slot_conflict', 409)
   await throttle(env, `hold:${email}`, 3)
   return sql(env, `INSERT INTO agenda(kind,first_day,last_day,start_min,end_min,service_id,
@@ -77,12 +78,8 @@ async function modify(env, a, b, admin) {
 }
 
 async function settings(env, b) {
-  check(Array.isArray(b.prices) && b.prices.length === 6 && Array.isArray(b.hours) && b.hours.length <= 42)
-  const statements = b.prices.map((price, i) => {
-    check(Number.isInteger(price) && price >= 0 && price <= 1000000)
-    return sql(env, 'UPDATE services SET price_centimes=? WHERE id=?', price, i + 1)
-  })
-  statements.push(sql(env, 'DELETE FROM opening_hours'))
+  check(Array.isArray(b.hours) && b.hours.length <= 42)
+  const statements = [sql(env, 'DELETE FROM opening_hours')]
   const ends = Array(7).fill(0)
   for (const window of b.hours) {
     const { weekday, start_min: start, end_min: end } = window
@@ -94,21 +91,65 @@ async function settings(env, b) {
   await env.DB.batch(statements)
 }
 
+async function editServices(env, b) {
+  check(Array.isArray(b.items) && b.items.length <= 50 && Array.isArray(b.remove) && b.remove.length <= 50)
+  const statements = []
+  for (const s of b.items) {
+    const item = {
+      title_fr: text(s.title_fr, 160),
+      title_de: text(s.title_de, 160),
+      details_fr: s.details_fr ? text(s.details_fr, 300) : '',
+      details_de: s.details_de ? text(s.details_de, 300) : '',
+      duration: s.duration, price_centimes: s.price_centimes,
+      position: s.position ?? 999, photo: s.photo ?? -1, active: s.active ? 1 : 0
+    }
+    check(Number.isInteger(item.duration) && item.duration > 0 && item.duration <= 1440)
+    check(Number.isInteger(item.price_centimes) && item.price_centimes >= 0 && item.price_centimes <= 1000000)
+    check(Number.isInteger(item.position) && Number.isInteger(item.photo) && item.photo >= -1 && item.photo <= 6)
+    if (s.id) {
+      check(Number.isInteger(s.id))
+      statements.push(sql(env, `UPDATE services SET title_fr=?,title_de=?,details_fr=?,details_de=?,
+        duration=?,price_centimes=?,position=?,photo=?,active=? WHERE id=?`,
+        item.title_fr, item.title_de, item.details_fr, item.details_de, item.duration,
+        item.price_centimes, item.position, item.photo, item.active, s.id))
+    } else {
+      statements.push(sql(env, `INSERT INTO services(slug,duration,price_centimes,title_fr,title_de,
+        details_fr,details_de,active,position,photo) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+        `soin-${crypto.randomUUID().slice(0, 8)}`, item.duration, item.price_centimes,
+        item.title_fr, item.title_de, item.details_fr, item.details_de, item.active, item.position, item.photo))
+    }
+  }
+  for (const id of b.remove) {
+    check(Number.isInteger(id))
+    // Referenced services are archived so existing appointments keep their history.
+    statements.push(sql(env, `UPDATE services SET active=0 WHERE id=?
+      AND EXISTS(SELECT 1 FROM agenda WHERE service_id=services.id)`, id))
+    statements.push(sql(env, `DELETE FROM services WHERE id=?
+      AND NOT EXISTS(SELECT 1 FROM agenda WHERE service_id=services.id)`, id))
+  }
+  await env.DB.batch(statements)
+}
+
 async function adminAction(env, b, ctx) {
   if (b.action === 'list') {
     dayOf(b.from)
     dayOf(b.to)
     check(b.to >= b.from && Date.parse(b.to) - Date.parse(b.from) <= 42 * 86400000)
-    const [agenda, reviews, failures, hours] = await env.DB.batch([
+    const [agenda, reviews, failures, hours, services] = await env.DB.batch([
       sql(env, `SELECT * FROM active_agenda WHERE last_day>=? AND first_day<=? ORDER BY first_day,start_min`, b.from, b.to),
       sql(env, 'SELECT * FROM reviews ORDER BY published,created DESC LIMIT 100'),
       sql(env, 'SELECT count(*) AS total FROM outbox WHERE attempts>0 AND due<=unixepoch()'),
-      sql(env, 'SELECT * FROM opening_hours ORDER BY weekday, start_min')
+      sql(env, 'SELECT * FROM opening_hours ORDER BY weekday, start_min'),
+      sql(env, 'SELECT * FROM services ORDER BY position,id')
     ])
-    return { agenda: agenda.results, reviews: reviews.results, retries: failures.results[0].total, hours: hours.results }
+    return { agenda: agenda.results, reviews: reviews.results, retries: failures.results[0].total,
+      hours: hours.results, services: services.results }
   }
   if (b.action === 'settings') {
     await settings(env, b)
+  } else if (b.action === 'services') {
+    await editServices(env, b)
+    return { services: (await sql(env, 'SELECT * FROM services ORDER BY position,id').all()).results }
   } else if (b.action === 'moderate') {
     const reply = b.reply ? text(b.reply, 600) : ''
     await sql(env, 'UPDATE reviews SET published=?,reply=? WHERE appointment=?', b.publish ? 1 : 0, reply, b.id).run()
@@ -149,26 +190,53 @@ async function adminAction(env, b, ctx) {
   return { ok: true }
 }
 
+const bearer = request => {
+  const header = request.headers.get('Authorization')
+  return header?.startsWith('Bearer ') ? header.slice(7) : null
+}
+const previewCookie = '__Host-consulta-preview'
+
+async function apiSession(request, env) {
+  const token = bearer(request) || request.headers.get('Cookie')?.split(/;\s*/)
+    .find(c => c.startsWith(`${previewCookie}=`))?.slice(previewCookie.length + 1)
+  return token && await sql(env, `SELECT 1 FROM access_links
+    WHERE digest=? AND purpose='session' AND expires>unixepoch()`, await digest(token)).first()
+}
+
 async function route(request, env, ctx, headers) {
   const url = new URL(request.url)
   const path = url.pathname
+  const requestOrigin = request.headers.get('Origin')
+  const sameOrigin = [env.PUBLIC_ORIGIN, url.origin].includes(requestOrigin) ||
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(requestOrigin || '')
+  const ip = request.headers.get('CF-Connecting-IP') || 'local'
+  if (path === '/api/preview') {
+    check(request.method === 'POST' && sameOrigin &&
+      request.headers.get('Content-Type') === 'application/json', 'forbidden', 403)
+    const raw = await request.text()
+    check(raw.length <= 2048)
+    const b = JSON.parse(raw)
+    await throttle(env, `preview:${ip}`, 8)
+    check(env.PREVIEW_PASSWORD && b.username === 'gael' &&
+      await digest(String(b.password || '')) === await digest(env.PREVIEW_PASSWORD), 'preview', 401)
+    return { token: await issue(env, 'session', now() + 43200, null, 'preview') }
+  }
   if (request.method === 'GET' && path === '/api/catalog') return publicData(env)
   if (request.method === 'GET' && path === '/api/availability') {
     const date = url.searchParams.get('date')
     const service = url.searchParams.get('service')
-    const care = await sql(env, 'SELECT id FROM services WHERE slug=?', service).first()
+    const care = await sql(env, 'SELECT id FROM services WHERE slug=? AND active=1', service).first()
     check(care, 'unknown_service', 404)
     return { date, slots: (await slots(env, date, care.id)).times.map(clock) }
   }
   check(request.method === 'POST', 'method', 405)
   check(mailConfigured(env), 'offline', 503)
-  check(request.headers.get('Origin') === env.PUBLIC_ORIGIN &&
+  check(sameOrigin &&
     request.headers.get('Content-Type') === 'application/json', 'forbidden', 403)
   const raw = await request.text()
   check(raw.length <= 12000)
   const b = JSON.parse(raw)
   check(b && typeof b === 'object')
-  const ip = request.headers.get('CF-Connecting-IP') || 'local'
   if (path === '/api/login') {
     await throttle(env, `login:${ip}`, 8)
     const email = address(b.email)
@@ -182,10 +250,12 @@ async function route(request, env, ctx, headers) {
     check(row && admins(env).includes(row.admin), 'expired', 410)
     const key = await issue(env, 'session', now() + 28800, null, row.admin)
     headers.set('Set-Cookie', cookie(key, 28800))
+    return { token: key }
   } else if (path === '/api/admin') {
-    const key = request.headers.get('Cookie')?.split(/;\s*/).find(s => s.startsWith(`${session}=`))
+    const key = bearer(request) ||
+      request.headers.get('Cookie')?.split(/;\s*/).find(s => s.startsWith(`${session}=`))?.slice(session.length + 1)
     check(key, 'login', 401)
-    const hash = await digest(key.slice(session.length + 1))
+    const hash = await digest(key)
     const row = await sql(env, `SELECT admin FROM access_links WHERE purpose='session'
       AND digest=? AND expires>unixepoch()`, hash).first()
     check(row && admins(env).includes(row.admin), 'login', 401)
@@ -229,12 +299,29 @@ export default {
   scheduled,
   async fetch(request, env, ctx) {
     const headers = new Headers({ 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' })
-    if (new URL(request.url).pathname === '/api/catalog') {
-      headers.set('Access-Control-Allow-Origin', 'https://laconsulta.ch')
+    const url = new URL(request.url)
+    const origin = request.headers.get('Origin')
+    const cors = origin && ([env.PUBLIC_ORIGIN, url.origin].includes(origin) ||
+      /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))
+    if (cors) {
+      headers.set('Access-Control-Allow-Origin', origin)
+      headers.append('Vary', 'Origin')
+    }
+    if (request.method === 'OPTIONS' && url.pathname.startsWith('/api/')) {
+      if (cors) {
+        headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+        headers.set('Access-Control-Max-Age', '86400')
+      }
+      return new Response(null, { status: cors ? 204 : 403, headers })
     }
     try {
       const response = await gate(request, env)
       if (response) return response
+      if (env.PREVIEW_REQUIRED !== 'false' && url.pathname.startsWith('/api/') &&
+        url.pathname !== '/api/preview' && !await apiSession(request, env)) {
+        return Response.json({ error: 'preview' }, { status: 401, headers })
+      }
       const data = await route(request, env, ctx, headers)
       return Response.json(data, { headers })
     } catch (e) {

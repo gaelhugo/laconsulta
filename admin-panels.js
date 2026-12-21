@@ -23,7 +23,30 @@ function handleSave(form, t, fail, persist) {
   }
 }
 
-export function renderSettings({ root, title, t, catalog, weekdays, services, save, fail }) {
+export function renderSettings({ root, title, t, catalog, weekdays, services, save, fail, html }) {
+  const photoOptions = photo =>
+    [-1,0,1,2,3,4,5,6].map(n => `<option value="${n}" ${n === photo ? 'selected' : ''}>${n < 0 ? '—' : `Photo ${n + 1}`}</option>`).join('')
+  const serviceCard = (s = {}) => `<div class="service-card" data-id="${s.id ?? ''}">
+      <div class="svc-head">
+        <input class="svc-title" data-f="title_fr" maxlength="160" required
+          placeholder="${t('Nom (FR)','Name (FR)')}" value="${html(s.title_fr)}">
+        <button type="button" class="svc-del" title="${t('Supprimer','Löschen')}">−</button>
+      </div>
+      <input class="svc-line" data-f="title_de" maxlength="160" required
+        placeholder="${t('Nom (DE)','Name (DE)')}" value="${html(s.title_de)}">
+      <input class="svc-line" data-f="details_fr" maxlength="300"
+        placeholder="${t('Description FR (facultatif)','Beschreibung FR')}" value="${html(s.details_fr)}">
+      <input class="svc-line" data-f="details_de" maxlength="300"
+        placeholder="${t('Description DE (facultatif)','Beschreibung DE')}" value="${html(s.details_de)}">
+      <div class="svc-nums">
+        <label>${t('Durée','Dauer')}<input data-f="duration" type="number" min="5" max="1440" step="5" value="${s.duration ?? 60}" required> min</label>
+        <label>${t('Prix','Preis')}<input data-f="price" type="number" min="0" max="10000" step=".01" value="${s.price_centimes != null ? s.price_centimes / 100 : 120}" required> CHF</label>
+        <label>${t('Ordre','Reihenfolge')}<input data-f="position" type="number" min="0" value="${s.position ?? 999}" required></label>
+        <label>${t('Photo','Foto')}<select data-f="photo">${photoOptions(s.photo ?? -1)}</select></label>
+        <label class="svc-active"><input data-f="active" type="checkbox" ${s.active !== 0 ? 'checked' : ''}> ${t('Active','Aktiv')}</label>
+      </div>
+    </div>`
+
   root.innerHTML = `<form class="admin-panel">
     <div class="panel-head"><h3>${title}</h3><span role="status"></span>
       <button class="panel-primary" type="submit">${t('Enregistrer','Speichern')}</button>
@@ -31,12 +54,10 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
     <div class="panel-scroll"><div class="settings-grid">
       <section>
         <h4>${t('Prestations','Behandlungen')}</h4>
-        <p>${t('Prix par séance, en francs suisses.','Preis pro Sitzung in Schweizer Franken.')}</p>
-        ${catalog.services.map((item,i) => `<label class="price-line">
-          <span>${services[i]}<small>${item.duration} min</small></span>
-          <input aria-label="${services[i]}" name="price${i}" type="number" min="0" max="10000"
-            step=".01" value="${item.price_centimes / 100}" required> CHF
-        </label>`).join('')}
+        <p>${t('Nom et description dans les deux langues, durée et prix. Supprimer une prestation liée à des rendez-vous l’archive sans effacer l’historique.',
+          'Name und Beschreibung in beiden Sprachen, Dauer und Preis. Behandlungen mit Terminen werden archiviert.')}</p>
+        <div class="service-cards">${services.map(s => serviceCard(s)).join('')}</div>
+        <button type="button" class="add-service">＋ ${t('Ajouter une prestation','Behandlung hinzufügen')}</button>
       </section>
       <section>
         <h4>${t('Horaires d’ouverture','Öffnungszeiten')}</h4>
@@ -52,6 +73,27 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
       </section>
     </div></div></form>`
   const form = root.querySelector('form')
+  const cardsContainer = form.querySelector('.service-cards')
+  const removedIds = []
+  form.querySelector('.add-service').onclick = () => {
+    const div = document.createElement('div')
+    div.innerHTML = serviceCard({})
+    const card = div.firstElementChild
+    bindCard(card)
+    cardsContainer.append(card)
+    card.querySelector('.svc-title').focus()
+    form.oninput()
+  }
+  function bindCard(card) {
+    card.querySelector('.svc-del').onclick = () => {
+      if (card.dataset.id) {
+        removedIds.push(Number(card.dataset.id))
+        card.classList.add('removed')
+      } else card.remove()
+      form.oninput()
+    }
+  }
+  cardsContainer.querySelectorAll('.service-card').forEach(bindCard)
   const rows = [...form.querySelectorAll('.weekday')]
   for (const row of rows) {
     const day = Number(row.dataset.day)
@@ -75,7 +117,22 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
     }
   }
   handleSave(form, t, fail, async () => {
-    const prices = catalog.services.map((_,i) => Math.round(form.elements[`price${i}`].valueAsNumber * 100))
+    const items = [...cardsContainer.querySelectorAll('.service-card:not(.removed)')].map(card => {
+      const field = f => card.querySelector(`[data-f="${f}"]`)
+      return {
+        id: card.dataset.id ? Number(card.dataset.id) : undefined,
+        title_fr: field('title_fr').value.trim(),
+        title_de: field('title_de').value.trim(),
+        details_fr: field('details_fr').value.trim(),
+        details_de: field('details_de').value.trim(),
+        duration: Math.round(field('duration').valueAsNumber),
+        price_centimes: Math.round(field('price').valueAsNumber * 100),
+        position: Math.round(field('position').valueAsNumber),
+        photo: Number(field('photo').value),
+        active: field('active').checked
+      }
+    })
+    if (items.some(i => !i.title_fr || !i.title_de)) throw new Error('invalid')
     const hours = rows.flatMap(row => {
       const weekday = Number(row.dataset.day)
       const ranges = [...row.querySelectorAll('.time-pair')].map(pair => {
@@ -88,7 +145,13 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
       }
       return ranges
     })
-    await save('settings', { prices, hours })
+    const saved = await save('services', { items, remove: removedIds })
+    if (saved?.services) {
+      removedIds.length = 0
+      cardsContainer.innerHTML = saved.services.map(s => serviceCard(s)).join('')
+      cardsContainer.querySelectorAll('.service-card').forEach(bindCard)
+    }
+    await save('settings', { hours })
   })
 }
 

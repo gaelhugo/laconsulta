@@ -1,12 +1,12 @@
 import { createPlanner } from './agenda.js'
 import { renderSettings, renderReviews } from './admin-panels.js'
 
-export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, fail, renderCatalog, errors }) {
+export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors }) {
   let panel = 'agenda'
   let requestId = 0
   let refresh
-  const call = (action, params) => api('admin', { action, ...params })
-  const planner = createPlanner({ t, services, weekdays, html, q, call, load, errors })
+  const call = (action, params) => adminApi('admin', { action, ...params })
+  const planner = createPlanner({ t, weekdays, html, q, call, load, errors })
   const dialog = document.querySelector('dialog')
   const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), reviews:t('Avis','Bewertungen') }
 
@@ -45,8 +45,9 @@ export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, 
   }
 
   async function save(action, fields) {
-    await call(action, fields)
+    const result = await call(action, fields)
     renderCatalog(await api('catalog'))
+    return result
   }
   const busy = () => document.hidden || q('.event-dialog, .rubberband, :focus-visible')
   async function load(background = false) {
@@ -73,7 +74,7 @@ export function setupAdmin({ api, t, services, weekdays, html, q, show, submit, 
       const root = q('#body')
       root.dataset.panel = panel
       const options = { root, t, html, save, fail, title:panels[panel] }
-      if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services })
+      if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services:data.services })
       else if (panel === 'reviews') renderReviews({ ...options, reviews:data.reviews })
       else {
         planner.render(data)

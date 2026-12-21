@@ -1,6 +1,6 @@
 import { clock } from './schedule.js'
 
-export function createEntryDialog({ t, html, call, load, services, errors, kinds, longDate, saved }) {
+export function createEntryDialog({ t, html, call, load, serviceTitle, errors, kinds, longDate, saved }) {
   const cancel = t('Fermer','Schliessen')
   const editLabel = t('Modifier','Ändern')
   const release = t('Libérer la plage','Zeitraum freigeben')
@@ -117,7 +117,7 @@ export function createEntryDialog({ t, html, call, load, services, errors, kinds
     const range = first === last ? first : `${first} – ${last}`
     const time = full ? allDay : `${clock(a.start_min)} – ${clock(a.end_min)}`
     const dialog = open(title, `<p><strong>${range}</strong><br>${time} · Europe/Zurich</p>
-      ${booking ? `<p>${html(services[a.service_id-1])} · ${a.price_centimes / 100} CHF</p>` : ''}
+      ${booking ? `<p>${html(serviceTitle(a.service_id))} · ${a.price_centimes / 100} CHF</p>` : ''}
       <p>${html(a.first_name)} ${html(a.last_name)}<br>${html(a.phone)} ${html(a.email)}</p>
       <div class="event-actions"></div>`)
     const actions = dialog.querySelector('.event-actions')

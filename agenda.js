@@ -19,10 +19,15 @@ const span = (el, start, end) => {
   el.style.height = `${(end - start) / 14.4}%`
 }
 
-export function createPlanner({ t, services, weekdays, html, q, call, load, errors }) {
+export function createPlanner({ t, weekdays, html, q, call, load, errors }) {
   let date = today()
   let view = 'week'
   let scrollTop, scrollLeft, lastView
+  let serviceList = []
+  const serviceTitle = id => {
+    const s = serviceList.find(x => x.id === id)
+    return s ? t(s.title_fr, s.title_de || s.title_fr) : ''
+  }
   const weekdaysInOrder = [1, 2, 3, 4, 5, 6, 0].map(i => weekdays[i])
   const views = { day: t('Jour','Tag'), week: t('Semaine','Woche'), month: t('Mois','Monat') }
   const kinds = {
@@ -45,7 +50,7 @@ export function createPlanner({ t, services, weekdays, html, q, call, load, erro
     view = scope
     return load()
   }
-  const entries = createEntryDialog({ t, html, call, load, services, errors, kinds, longDate,
+  const entries = createEntryDialog({ t, html, call, load, serviceTitle, errors, kinds, longDate,
     saved: day => day < range()[0] || day > range()[1] ? go(day) : load() })
 
   function eventButton(a, compact = false) {
@@ -53,7 +58,7 @@ export function createPlanner({ t, services, weekdays, html, q, call, load, erro
     const kind = category(a)
     const label = [a.first_name, a.last_name].filter(Boolean).join(' ') || kinds[kind]
     const hours = allDay(a) ? t('Toute la journée','Ganztägig') : `${clock(a.start_min)} – ${clock(a.end_min)}`
-    const detail = a.kind === 'booking' ? services[a.service_id - 1] : kinds[kind]
+    const detail = a.kind === 'booking' ? serviceTitle(a.service_id) : kinds[kind]
     button.className = `appointment ${kind}`
     button.title = `${hours} · ${label}${detail !== label ? ` · ${detail}` : ''}`
     button.setAttribute('aria-label', `${kinds[kind]} · ${button.title}`)
@@ -208,7 +213,8 @@ export function createPlanner({ t, services, weekdays, html, q, call, load, erro
     grid.dataset.view = `${date}:${view}`
   }
 
-  function render({ agenda, retries, hours: windows }) {
+  function render({ agenda, retries, hours: windows, services: svcs }) {
+    if (svcs) serviceList = svcs
     const visible = dates()
     const [from, to] = range()
     const hours = day => windows.filter(h => h.weekday === weekday(day))
