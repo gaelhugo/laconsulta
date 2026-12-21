@@ -122,6 +122,7 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
       return
     }
   }
+  let reviewPage = 0
   function renderCatalog(data) {
     catalog = data
     const list = document.querySelector('#service-list')
@@ -145,12 +146,29 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
     if (donLink) donLink.hidden = !data.config?.donation_iban
     document.querySelector('#review-count').textContent = reviews(data.reviews.length)
     const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
-    verified.innerHTML = data.reviews.map(r => `<blockquote>
+    const per = 12
+    const pages = Math.ceil(data.reviews.length / per) || 1
+    reviewPage = Math.min(reviewPage, pages - 1)
+    const page = data.reviews.slice(reviewPage * per, reviewPage * per + per)
+    verified.innerHTML = page.map(r => `<blockquote>
       <strong>${html(r.alias)} · ${stars((r.result + r.atmosphere + r.welcome) / 3)}</strong>
       <small>${r.source === 'salonkee' ? '' : t('Séance vérifiée','Verifizierter Besuch') + ' · '}${new Date(r.created*1000).toLocaleDateString(lang)}</small>
       <p>${html(r.comment)}</p>${r.reply ? `<p class="reply"><span>La Consulta</span>${html(r.reply)}</p>` : ''}</blockquote>`).join('')
       || `<p>${t('Après ta séance, tu recevras un lien pour partager ton expérience ici.',
         'Nach deiner Sitzung erhältst du einen Link, um hier deine Erfahrung zu teilen.')}</p>`
+    if (pages > 1) {
+      verified.insertAdjacentHTML('beforeend', `<nav class="pager">
+        <button type="button" data-p="-1" ${reviewPage === 0 ? 'disabled' : ''}
+          aria-label="${t('Avis précédents','Vorherige Bewertungen')}">←</button>
+        <span>${reviewPage + 1} / ${pages}</span>
+        <button type="button" data-p="1" ${reviewPage >= pages - 1 ? 'disabled' : ''}
+          aria-label="${t('Avis suivants','Weitere Bewertungen')}">→</button></nav>`)
+      verified.querySelectorAll('.pager button').forEach(b => b.onclick = () => {
+        reviewPage += Number(b.dataset.p)
+        renderCatalog(catalog)
+        document.querySelector('#avis').scrollIntoView({ behavior:'smooth' })
+      })
+    }
   }
   renderCatalog(catalog)
   if (!catalog.adminReady) {
