@@ -96,8 +96,10 @@ label { display:block; margin-bottom: .7rem }
 input:not([type=checkbox]), select { display:block; width:100%; background:white }
 .slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(76px,1fr)); gap:6px; margin:1rem 0 }
 .notice { background:#ece6ff; padding:.7em; border-radius:12px; font-size:.875rem }
+.don-hero { display:none !important }
 @media(max-width:850px) {
   nav { display:none }
+  .don-hero:not([hidden]) { display:flex !important; width:fit-content; margin:0 auto 1.6rem }
   .hero { grid-template-columns:1fr; gap: 28px }
   .intro { padding: 2.4rem 0 }
   .aura { width:min(97%,440px) }

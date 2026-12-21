@@ -142,8 +142,8 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
         .map(h => `${clock(h.start_min)} – ${clock(h.end_min)}`).join(' / ') || t('Fermé','Geschlossen')
     })
     const verified = document.querySelector('#verified')
-    const donLink = document.querySelector('#don-link')
-    if (donLink) donLink.hidden = !data.config?.donation_iban
+    document.querySelectorAll('.don-link')
+      .forEach(link => { link.hidden = !data.config?.donation_iban })
     document.querySelector('#review-count').textContent = reviews(data.reviews.length)
     const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
     const per = 12
