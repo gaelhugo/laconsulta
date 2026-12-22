@@ -12,21 +12,40 @@ const origin = hosted ? location.origin : import.meta.env.VITE_BOOKING_ORIGIN
 const hash = new URLSearchParams(location.hash.slice(1))
 addEventListener('hashchange', () => location.reload())
 if (['login','confirm','manage'].some(key => hash.has(key))) {
-  history.replaceState(null, '', location.pathname + location.search)
+  history.replaceState(null, '', location.pathname + location.search + (hash.has('login') ? '#admin' : ''))
 }
 
 const TOKEN_KEYS = { preview: 'consulta-preview', admin: 'consulta-admin' }
+// Storage can be disabled by browser privacy settings. Keep this tab usable.
+const transient = new Map()
+function readToken(scope) {
+  if (transient.has(scope)) return transient.get(scope)
+  try { return localStorage.getItem(TOKEN_KEYS[scope]) } catch { return null }
+}
+function setToken(scope, token) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEYS[scope], token)
+    else localStorage.removeItem(TOKEN_KEYS[scope])
+    transient.delete(scope)
+  } catch { transient.set(scope, token) }
+}
 async function api(path, body, scope = 'preview') {
   const headers = {}
   if (body) headers['Content-Type'] = 'application/json'
-  const token = localStorage.getItem(TOKEN_KEYS[scope]) ||
-    localStorage.getItem(TOKEN_KEYS.preview) || localStorage.getItem(TOKEN_KEYS.admin)
+  const source = scope === 'preview' && !readToken('preview') ? 'admin' : scope
+  const token = readToken(source)
   if (token) headers['Authorization'] = `Bearer ${token}`
   const response = await fetch(`${origin}/api/${path}`, body ? {
     method: 'POST', headers, body: JSON.stringify(body)
   } : { headers })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
+    if (response.status === 401 && path !== 'preview') {
+      if (token && readToken(source) === token) setToken(source, null)
+      if (path === 'catalog' && source === 'preview' && readToken('admin')) {
+        return api(path, body, 'admin')
+      }
+    }
     const error = new Error(data.error || 'offline')
     error.status = response.status
     throw error
@@ -53,7 +72,11 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
     if (!dialog.open) dialog.showModal()
     dialog.scrollTop = 0
   }
-  dialog.onclose = () => { dialog.replaceChildren() }
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return
+    if (location.hash === '#admin' && q('#close')) history.replaceState(null, '', location.pathname + location.search)
+    dialog.replaceChildren()
+  })
   function fail(error) {
     const message = errors[error.message] || t('Service indisponible, réessaie plus tard.', 'Dienst nicht verfügbar. Bitte später erneut versuchen.')
     if (q('[role=alert]') && dialog.open) q('[role=alert]').textContent = message
@@ -88,16 +111,21 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
       const form = q('form')
       form.onsubmit = async event => {
         event.preventDefault()
+        const button = form.querySelector('button')
+        if (button.disabled) return
+        button.disabled = true
         const data = Object.fromEntries(new FormData(form))
         try {
           const result = await api('preview', data)
-          localStorage.setItem(TOKEN_KEYS.preview, result.token)
-          dialog.close()
+          setToken('preview', result.token)
+          dialog.oncancel = null
           resolve()
         } catch (error) {
+          button.disabled = false
           q('[role=alert]').textContent = error.status === 429
             ? t('Trop de tentatives. Réessaie en 15 minutes.', 'Zu viele Versuche. In 15 Minuten erneut versuchen.')
-            : t('Identifiant ou mot de passe incorrect.', 'Falsche Daten.')
+            : error.status === 401 ? t('Identifiant ou mot de passe incorrect.', 'Falsche Daten.')
+            : t('Connexion impossible. Réessaie.', 'Verbindung fehlgeschlagen. Bitte erneut versuchen.')
         }
       }
     })
@@ -111,6 +139,7 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
   } catch (error) {
     if (error.status === 401 && error.message === 'preview') {
       await previewLogin()
+      dialog.close()
       try {
         catalog = await api('catalog')
       } catch (e2) {
@@ -175,8 +204,27 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
     if (location.hash) fail(new Error('offline'))
     return
   }
-  const adminApi = (path, body) => api(path, body, 'admin')
-  const admin = setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors })
+  async function adminApi(path, body) {
+    if (path === 'admin') {
+      try {
+        const result = await api(path, body, 'admin')
+        if (body.action === 'logout') setToken('admin', null)
+        return result
+      } catch (error) {
+        if (error.status === 401) throw new Error('login')
+        throw error
+      }
+    }
+    try { return await api(path, body) } catch (error) {
+      if (error.message !== 'preview') throw error
+      await previewLogin()
+      try { return await api(path, body) } catch (retryError) {
+        adminLogin()
+        throw retryError
+      }
+    }
+  }
+  const { open: admin, login: adminLogin } = setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors })
   const manage = (action, data) => api('manage', { token: hash.get('manage'), action, ...data })
   const finish = (title, message) => show(title, `<p>${message}</p>`)
   const changed = () => finish(t('Rendez-vous modifié','Termin geändert'), t('Tu recevras un e-mail.', 'Du erhältst eine E-Mail.'))
@@ -259,7 +307,7 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
         ? `<p>${html(intro)}</p><p class="iban"><code>${html(iban)}</code></p>`
         : `<p>${t('Les dons ne sont pas encore configurés.','Spenden sind noch nicht eingerichtet.')}</p>`)
     }
-    if (hash.has('admin')) return admin()
+    if (hash.has('admin')) return (readToken('admin') || hosted) ? admin() : adminLogin()
     if (catalog.ready && hash.has('book')) {
       const service = serviceBySlug(hash.get('book'))
       if (service) choose(service)
@@ -269,11 +317,17 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
       show(login ? 'Administration' : t('Ton rendez-vous','Dein Termin'), `<form><button type="submit" class="pill primary">
         ${login ? t('Se connecter','Anmelden') : t('Confirmer mon rendez-vous', 'Termin bestätigen')}</button></form>`)
       submit(async () => {
-        const result = await api(login ? 'session' : 'confirm', { token: hash.get(login ? 'login' : 'confirm') })
         if (login) {
-          if (result.token) localStorage.setItem(TOKEN_KEYS.admin, result.token)
+          try {
+            const result = await adminApi('session', { token: hash.get('login') })
+            setToken('admin', result.token)
+          } catch (error) {
+            if (error.message !== 'expired') throw error
+            return adminLogin(errors.expired)
+          }
           return admin()
         }
+        await api('confirm', { token: hash.get('confirm') })
         finish(t('Rendez-vous confirmé','Termin bestätigt'), t('Tu recevras un e-mail avec ton lien de gestion.', 'Du erhältst eine E-Mail zur Terminverwaltung.'))
       })
     }

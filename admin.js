@@ -10,14 +10,22 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
   const dialog = document.querySelector('dialog')
   const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), reviews:t('Avis','Bewertungen') }
 
-  function login() {
-    show('Administration', `<form><label>E-mail<input type="email" name="email" autocomplete="email" required></label>
+  function login(message = '') {
+    clearTimeout(refresh)
+    requestId++
+    show('Administration', `${message ? `<p>${html(message)}</p>` : ''}<form><label>E-mail<input type="email" name="email" autocomplete="email" required></label>
       <button type="submit" class="pill primary">${t('Recevoir un lien','Link anfordern')}</button></form>`)
     submit(async data => {
-      await api('login', data)
+      await adminApi('login', data)
       show('Administration', `<p>${t('Si cette adresse est autorisée, un lien valable 10 minutes te sera envoyé.',
-        'Falls die Adresse berechtigt ist, erhältst du einen Link für 10 Minuten.')}</p>`)
+        'Falls die Adresse berechtigt ist, erhältst du einen Link für 10 Minuten.')}</p>
+        <button id="again" class="pill">${t('Demander un nouveau lien','Neuen Link anfordern')}</button>`)
+      q('#again').onclick = () => login()
     })
+  }
+  function onError(error) {
+    if (error.message === 'login') return login(t('Reconnecte-toi pour accéder à l’agenda.', 'Bitte melde dich erneut an.'))
+    fail(error)
   }
   function mount() {
     if (dialog.open && dialog.classList.contains('planner')) return
@@ -37,10 +45,14 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
       }
     }
     q('#logout').onclick = async () => {
-      try { await call('logout'); clearTimeout(refresh); requestId++; login() } catch (error) { fail(error) }
+      try { await call('logout'); login() } catch (error) { onError(error) }
     }
     q('#close').onclick = () => dialog.close()
-    dialog.onclose = () => { clearTimeout(refresh); requestId++; dialog.replaceChildren() }
+    dialog.onclose = () => {
+      if (dialog.open) return
+      clearTimeout(refresh)
+      requestId++
+    }
     if (!dialog.open) dialog.showModal()
   }
 
@@ -73,7 +85,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
       }
       const root = q('#body')
       root.dataset.panel = panel
-      const options = { root, t, html, save, fail, title:panels[panel] }
+      const options = { root, t, html, save, fail:onError, title:panels[panel] }
       if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services:data.services })
       else if (panel === 'reviews') renderReviews({ ...options, reviews:data.reviews })
       else {
@@ -89,9 +101,8 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
     } catch (error) {
       if (id !== requestId) return
       panel = q('#body')?.dataset.panel || 'agenda'
-      if (error.message === 'login') login()
-      else fail(error)
+      onError(error)
     }
   }
-  return () => { panel = 'agenda'; return load() }
+  return { login, open() { panel = 'agenda'; return load() } }
 }
