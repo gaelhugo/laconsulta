@@ -6,6 +6,8 @@ import { gate } from './server/preview.js'
 const session = '__Host-consulta'
 const cookie = (token, age) => `${session}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${age}`
 const admins = env => env.ADMINS.split(',').map(email => email.trim().toLowerCase())
+// The original agenda CHECK constraint uses this value for manual appointments.
+const manualKind = 'salonkee'
 const publicReview = 'alias,result,atmosphere,welcome,comment,created,reply,source'
 
 async function slots(env, date, service, exclude = 0, admin = false) {
@@ -185,7 +187,8 @@ export async function adminAction(env, b, ctx) {
       sql(env, 'SELECT * FROM opening_hours ORDER BY weekday, start_min'),
       sql(env, 'SELECT * FROM services ORDER BY position,id')
     ])
-    return { agenda: agenda.results, reviews: reviews.results, retries: failures.results[0].total,
+    const entries = agenda.results.map(a => a.kind === manualKind ? { ...a, kind:'manual' } : a)
+    return { agenda: entries, reviews: reviews.results, retries: failures.results[0].total,
       hours: hours.results, services: services.results }
   }
   if (b.action === 'settings') {
@@ -204,25 +207,36 @@ export async function adminAction(env, b, ctx) {
   } else if (b.action === 'block' || b.action === 'editBlock') {
     dayOf(b.first)
     dayOf(b.last)
-    check(b.last >= b.first && ['block','salonkee'].includes(b.kind))
-    check(b.kind !== 'salonkee' || (b.last === b.first && !b.full))
+    const manual = b.kind === 'manual' || b.kind === manualKind
+    const kind = manual ? manualKind : b.kind
+    check(b.last >= b.first && (manual || kind === 'block'))
+    check(!manual || (b.last === b.first && !b.full))
     const start = b.full ? 0 : minute(b.start)
     const end = b.full || b.end === '24:00' ? 1440 : minute(b.end)
     check(end > start)
     const name = b.name ? text(b.name) : null
+    const email = manual && b.email ? address(b.email) : null
+    const lang = b.lang ?? 'fr'
+    check(['fr','de'].includes(lang))
+    const startsAt = manual ? instant(b.first, start) : null
+    let saved
     if (b.action === 'editBlock') {
       // One atomic edit: a conflicting move must leave the original block intact.
-      check(await sql(env, `UPDATE agenda SET first_day=?,last_day=?,start_min=?,end_min=?,first_name=?,version=version+1
-        WHERE id=? AND version=? AND kind=? AND status='confirmed' RETURNING id`,
-      b.first, b.last, start, end, name, b.id, b.version, b.kind).first(), 'slot_conflict', 409)
+      saved = await sql(env, `UPDATE agenda SET first_day=?,last_day=?,start_min=?,end_min=?,first_name=?,
+        starts_at=?,email=CASE WHEN ? THEN ? ELSE email END,lang=coalesce(?,lang),version=version+1
+        WHERE id=? AND version=? AND kind=? AND status='confirmed' AND attended=0 RETURNING id`,
+      b.first, b.last, start, end, name, startsAt, Number(b.email !== undefined), email, b.lang ?? null,
+      b.id, b.version, kind).first()
+      check(saved, 'slot_conflict', 409)
     } else {
-      await sql(env, `INSERT INTO agenda(kind,first_day,last_day,start_min,end_min,first_name)
-        VALUES(?,?,?,?,?,?)`, b.kind, b.first, b.last, start, end, name).run()
+      saved = await sql(env, `INSERT INTO agenda(kind,first_day,last_day,start_min,end_min,first_name,starts_at,email,lang)
+        VALUES(?,?,?,?,?,?,?,?,?) RETURNING id`, kind, b.first, b.last, start, end, name, startsAt, email, lang).first()
     }
+    if (manual) ctx.waitUntil(flush(env, saved.id))
   } else {
     const a = await sql(env, 'SELECT * FROM active_agenda WHERE id=?', b.id).first()
     check(a && a.version === b.version, 'slot_conflict', 409)
-    if (a.kind !== 'booking' || a.status === 'pending') {
+    if (a.kind === 'block' || a.status === 'pending') {
       check(b.action === 'cancel')
       check(await sql(env, `UPDATE agenda SET status='cancelled',version=version+1
         WHERE id=? AND version=? RETURNING id`, a.id, a.version).first(), 'slot_conflict', 409)
@@ -231,7 +245,10 @@ export async function adminAction(env, b, ctx) {
         check(!a.attended && a.status === 'confirmed')
         check(await sql(env, `UPDATE agenda SET attended=1,version=version+1
           WHERE id=? AND version=? RETURNING id`, a.id, a.version).first(), 'slot_conflict', 409)
-      } else await modify(env, a, b, true)
+      } else {
+        check(a.kind === 'booking' || b.action === 'cancel')
+        await modify(env, a, b, true)
+      }
       ctx.waitUntil(flush(env, a.id))
     }
   }
@@ -325,7 +342,7 @@ async function route(request, env, ctx, headers) {
     const a = await appointment(env, b.token, 'manage')
     if (b.action === 'view') {
       return { date: a.first_day, time: clock(a.start_min), service: a.service_id, version: a.version,
-        review: !!a.attended && !a.reviewed, editable: a.starts_at - now() >= 172800 }
+        review: !!a.attended && !a.reviewed, editable: !a.attended && a.kind === 'booking' && a.starts_at - now() >= 172800 }
     }
     if (b.action === 'review') {
       check(a.attended && !a.reviewed && b.consent === true)
@@ -333,6 +350,7 @@ async function route(request, env, ctx, headers) {
       await sql(env, `INSERT INTO reviews(appointment,alias,result,atmosphere,welcome,comment)
         VALUES(?,?,?,?,?,?)`, a.id, text(b.alias, 40), b.result, b.atmosphere, b.welcome, text(b.comment, 1000)).run()
     } else if (b.action === 'slots') {
+      check(a.kind === 'booking')
       return { slots: (await slots(env, b.date, a.service_id, a.id)).times.map(clock) }
     } else {
       check(b.version === a.version, 'slot_conflict', 409)

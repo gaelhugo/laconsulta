@@ -72,7 +72,7 @@ dialog.planner .mini .focused { background:var(--light); color:var(--blue) }
 .planner .key { display:flex; align-items:center; gap:11px; margin:13px 0; font-size:13px }
 .key::before { content:''; width:12px; height:12px; border-radius:3px; background:var(--accent) }
 .planner .booking { --accent:#226bd2; --tint:#dceaff; --label:#113d80 }
-.planner .salonkee { --accent:#7b56bc; --tint:#eee6ff; --label:#51388b }
+.planner .manual { --accent:#7b56bc; --tint:#eee6ff; --label:#51388b }
 .planner .pending { --accent:#d18b0d; --tint:#fff1cb; --label:#764607 }
 .planner .block { --accent:#ce5962; --tint:#fde5e7; --label:#922934 }
 .planner .attended { --accent:#00876c; --tint:#d4f5ec; --label:#0f5849 }

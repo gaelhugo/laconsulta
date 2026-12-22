@@ -111,6 +111,61 @@ test('time blocks change availability, preserve appointments on conflict and can
   assert.equal((await admin(edit)).status, 409)
 })
 
+test('manual appointments send confirmation and a review invitation only after attendance', async () => {
+  const { call, token, mail, db } = fixture()
+  const fields = { action:'block', kind:'manual', first:booking.date, last:booking.date,
+    start:'09:10', end:'10:00', email:booking.email, lang:'de', name:'Test' }
+  assert.equal((await call('admin', fields)).status, 401)
+  await call('login', { email:'admin@example.org' })
+  const { cookie } = await call('session', { token: token('login') })
+  const admin = data => call('admin', data, cookie)
+  const messages = () => mail.filter(m => m.to === booking.email)
+  assert.equal((await admin({ ...fields, email:'invalid' })).status, 400)
+  assert.equal((await admin(fields)).status, 200)
+  assert.equal((await admin(fields)).status, 409)
+  const [entry] = (await admin({ action:'list', from:booking.date, to:booking.date })).data.agenda
+  assert.equal(entry.kind, 'manual')
+  assert.equal(messages().length, 1)
+  assert.match(messages()[0].subject, /Termin bestätigt/)
+  assert.doesNotMatch(messages()[0].text, /CHF|#confirm|#manage/)
+  assert.equal(messages()[0].attachments.length, 1)
+  assert.equal(db.prepare(`SELECT due FROM outbox WHERE event='24h'`).get().due, entry.starts_at - 86400)
+  const done = { action:'attended', id:entry.id, version:entry.version }
+  assert.equal((await admin(done)).status, 200)
+  assert.equal((await admin(done)).status, 409)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM outbox').get().n, 0)
+  assert.equal(messages().length, 2)
+  assert.match(messages()[1].subject, /Bewertung/)
+  const link = token('manage')
+  assert.equal((await call('manage', { action:'view', token:link })).data.review, true)
+  const review = { action:'review', token:link, consent:true, result:5, atmosphere:5, welcome:5, alias:'Test', comment:'Merci' }
+  assert.equal((await call('manage', review)).status, 200)
+  assert.equal((await call('manage', review)).status, 400)
+  assert.equal(db.prepare('SELECT published FROM reviews WHERE appointment=?').get(entry.id).published, 0)
+})
+
+test('manual appointment without email can be edited, notified later and cancelled', async () => {
+  const { call, token, mail, db } = fixture()
+  await call('login', { email:'admin@example.org' })
+  const { cookie } = await call('session', { token: token('login') })
+  const admin = data => call('admin', data, cookie)
+  const fields = { action:'block', kind:'manual', first:booking.date, last:booking.date, start:'09:00', end:'10:00' }
+  assert.equal((await admin(fields)).status, 200)
+  const { id } = db.prepare('SELECT id FROM agenda').get()
+  assert.equal(mail.length, 1)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM outbox').get().n, 0)
+  const edit = { ...fields, action:'editBlock', id, email:booking.email, version:0 }
+  await admin(edit)
+  assert.match(mail.at(-1).subject, /Rendez-vous confirmé/)
+  await admin({ ...edit, name:'Test', version:1 })
+  assert.equal(mail.length, 2)
+  await admin({ ...edit, start:'09:30', version:2 })
+  assert.match(mail.at(-1).subject, /Rendez-vous modifié/)
+  await admin({ action:'cancel', id, version:3 })
+  assert.match(mail.at(-1).subject, /Rendez-vous annulé/)
+  assert.equal(db.prepare('SELECT count(*) AS n FROM outbox').get().n, 0)
+})
+
 test('news drafts stay private until published and can be withdrawn or deleted', async () => {
   const { call, token } = fixture()
   const visible = async () => (await call('catalog')).data.news

@@ -32,7 +32,7 @@ export function createPlanner({ t, weekdays, html, q, call, load, errors }) {
   const views = { day: t('Jour','Tag'), week: t('Semaine','Woche'), month: t('Mois','Monat') }
   const kinds = {
     booking: t('Rendez-vous','Termin'), pending: t('À confirmer','Unbestätigt'),
-    salonkee: t('Manuel / Salonkee','Manuell / Salonkee'), block: t('Indisponibilité','Abwesenheit'),
+    manual: t('Rendez-vous manuel','Manueller Termin'), block: t('Indisponibilité','Abwesenheit'),
     attended: t('Séance effectuée','Erledigt')
   }
   const fmt = options => new Intl.DateTimeFormat(t('fr-CH','de-CH'), { timeZone:'UTC', ...options })
@@ -229,8 +229,6 @@ export function createPlanner({ t, weekdays, html, q, call, load, errors }) {
         ${Object.entries(kinds).map(([key,label]) => `<div class="key ${key}">${label}</div>`).join('')}
         <div class="key pause">${t('Pause · 30 minutes','Pause · 30 Minuten')}</div>
         <div class="key unavailable">${t('Hors horaires','Geschlossen')}</div>
-        <p>${t('Salonkee n’est pas synchronisé. Reporte les réservations dans les deux agendas.',
-          'Salonkee ist nicht synchronisiert. Termine in beide Kalender übertragen.')}</p>
       </aside>
       <div class="board">
         <div class="plan-tools">

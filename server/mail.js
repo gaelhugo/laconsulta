@@ -61,10 +61,14 @@ async function deliver(env, job) {
     '24h': t('Rappel de rendez-vous', 'Terminerinnerung')
   }[job.event]
   const lines = [subject, when]
-  if (job.event !== 'cancel') {
+  if (a.kind !== 'booking' && job.event !== 'review' && job.event !== 'cancel') {
+    lines.push(t('Pour modifier ou annuler ce rendez-vous, réponds à cet e-mail.',
+      'Um diesen Termin zu ändern oder abzusagen, antworte auf diese E-Mail.'))
+  } else if (job.event !== 'cancel') {
     const verify = job.event === 'verify'
     const action = verify ? 'confirm' : 'manage'
-    const token = await issue(env, action, verify ? a.expires_at : a.starts_at + 30 * 86400, a.id)
+    const expires = job.event === 'review' ? Math.max(now(), a.starts_at) + 30 * 86400 : a.starts_at + 30 * 86400
+    const token = await issue(env, action, verify ? a.expires_at : expires, a.id)
     if (job.event !== 'review') {
       if (a.service_id !== 2) lines.push('La Maison Bleue, Impasse des Dentellières 3, 1700 Fribourg')
       lines.push(`${a.price_centimes / 100} CHF · ${t('Espèces ou TWINT', 'Bar oder TWINT')}`,

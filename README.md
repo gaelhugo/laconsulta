@@ -28,7 +28,8 @@ Navigateur ──► GitHub Pages (laconsulta.ch)   sert index.html + assets (di
 - **Réservation** : choix du soin → créneau → coordonnées → e-mail de confirmation (lien à usage unique, validité 15 min) → rendez-vous confirmé.
 - **Rappels** : un e-mail de rappel 24 h avant le rendez-vous (file `outbox`, cron toutes les 5 min).
 - **Gestion client** : liens `#manage=` pour reprogrammer ou annuler.
-- **Avis** : après une séance marquée « effectuée », invitation par e-mail → formulaire → modération admin (publier/répondre/supprimer). Les avis Salonkee importés (`source='salonkee'`) passent par la même modération. Affichage public : étoiles, pagination 12/page.
+- **Rendez-vous manuel** : dans l’agenda, créer une plage de type « Rendez-vous manuel ». Les horaires sont libres. Avec un e-mail, le client reçoit une confirmation en FR ou DE et, si la séance est à plus de 24 h, un rappel. Un changement d’horaire ou une annulation est signalé par e-mail. Pour modifier le rendez-vous, le client répond au cabinet. Sans adresse, aucun message n’est envoyé.
+- **Avis** : après une séance marquée « effectuée », invitation par e-mail → formulaire → modération admin (publier/répondre/supprimer). Les avis importés passent par la même modération. Affichage public : étoiles, pagination 12/page.
 - **Don** : lien « Un don pour le secret » affiché si un IBAN est renseigné dans les réglages admin.
 - **Admin** : accès via `/#admin`, connexion par lien e-mail à usage unique (session Bearer 8 h). Onglets : agenda, prestations, avis, réglages (horaires, IBAN, texte du don).
 - **Préversion** : tant que `PREVIEW_REQUIRED="true"`, l'API exige une session de préversion (`/api/preview`). Le HTML reste public.

@@ -41,13 +41,20 @@ export function createEntryDialog({ t, html, call, load, serviceTitle, errors, k
 
   function edit({ day, start = 540, end = 600, full = false, entry }) {
     const moving = entry?.kind === 'booking'
-    const manual = entry?.kind === 'salonkee'
+    const manual = entry?.kind === 'manual'
     const dialog = open(moving ? t('Déplacer le rendez-vous','Termin verschieben') :
       entry ? `${editLabel} · ${kinds[entry.kind]}` : t('Nouvelle plage','Neuer Zeitraum'), `<form>
       ${entry ? '' : `<label>Type<select name="kind"><option value="block">${kinds.block}</option>
-        <option value="salonkee">${kinds.salonkee}</option></select></label>`}
+        <option value="manual">${kinds.manual}</option></select></label>`}
       ${moving ? '' : `<label id="entry-name">${t('Motif (facultatif)','Grund (optional)')}
         <input name="name" maxlength="80" value="${html(entry?.first_name)}"></label>
+        <div id="entry-contact" hidden>
+          <label>${t('E-mail du client (facultatif)','E-Mail der Kundschaft (optional)')}
+            <input name="email" type="email" maxlength="254" autocomplete="off" value="${html(entry?.email)}"></label>
+          <label>${t('Langue des e-mails','E-Mail-Sprache')}
+            <select name="lang"><option value="fr">Français</option>
+              <option value="de" ${(entry?.lang || document.documentElement.lang) === 'de' ? 'selected' : ''}>Deutsch</option></select></label>
+        </div>
         <label id="entry-full"><input type="checkbox" name="full" ${full ? 'checked' : ''}> ${allDay}</label>`}
       <div class="date-pair"><label>${moving ? 'Date' : t('Du','Von')}
         <input name="first" type="date" required value="${day}"></label>
@@ -69,7 +76,8 @@ export function createEntryDialog({ t, html, call, load, serviceTitle, errors, k
         hint.textContent = t('Le client recevra un e-mail de modification.', 'Die Änderung wird per E-Mail mitgeteilt.')
         return
       }
-      const appointment = manual || kind?.value === 'salonkee'
+      const appointment = manual || kind?.value === 'manual'
+      dialog.querySelector('#entry-contact').hidden = form.elements.email.disabled = !appointment
       if (appointment) check.checked = false
       dialog.querySelector('#entry-name').firstChild.textContent = appointment ?
         t('Nom ou référence','Name oder Referenz') : t('Motif (facultatif)','Grund (optional)')
@@ -79,8 +87,8 @@ export function createEntryDialog({ t, html, call, load, serviceTitle, errors, k
       if (last.value < first.value) last.value = first.value
       dialog.querySelector('#times').hidden = begin.disabled = finish.disabled = check.checked
       hint.textContent = appointment
-        ? t('Une pause de 30 min est prévue entre clients. Salonkee n’est pas synchronisé.',
-          '30 Min. Pause zwischen Terminen. Keine Synchronisierung mit Salonkee.')
+        ? t('Avec une adresse e-mail : confirmation, rappel 24 h avant et demande d’avis une fois la séance marquée effectuée. Pause de 30 min entre clients.',
+          'Mit E-Mail-Adresse: Bestätigung, Erinnerung 24 Stunden vorher und Bewertungsanfrage nach dem Markieren als erfolgt. 30 Min. Pause zwischen Terminen.')
         : check.checked ? t('Chaque journée sélectionnée sera bloquée.', 'Alle ausgewählten Tage werden gesperrt.')
           : t('La même plage sera bloquée chaque jour sélectionné. Fin à 00:00 = minuit.',
             'Gleicher Zeitraum an jedem gewählten Tag. Ende 00:00 = Mitternacht.')
@@ -100,7 +108,8 @@ export function createEntryDialog({ t, html, call, load, serviceTitle, errors, k
       }
       return update(dialog, entry ? 'editBlock' : 'block', {
         id:entry?.id, version:entry?.version, kind:type, name:form.elements.namedItem('name').value.trim(),
-        first:first.value, last:type === 'salonkee' ? first.value : last.value,
+        ...(type === 'manual' ? { email:form.elements.email.value.trim(), lang:form.elements.lang.value } : {}),
+        first:first.value, last:type === 'manual' ? first.value : last.value,
         full:check.checked, start:begin.value, end:until
       }, first.value)
     }
@@ -134,10 +143,16 @@ export function createEntryDialog({ t, html, call, load, serviceTitle, errors, k
       dialog.close()
       edit({ day:a.first_day, start:a.start_min, end:a.end_min, full, entry:a })
     }, 'edit-entry')
-    if (confirmed) add(t('Séance effectuée · demander un avis','Erfolgt · Bewertung anfragen'), () => {
-      if (confirm(t('Envoyer une invitation à laisser un avis ?', 'Bewertung anfragen?'))) run('attended')
-    }, 'save-entry')
-    const remove = booking ? t('Annuler le rendez-vous','Termin absagen') : release
+    if (confirmed && a.kind !== 'block') {
+      const label = a.email ? t('Séance effectuée · demander un avis','Erfolgt · Bewertung anfragen') : t('Séance effectuée','Erfolgt')
+      add(label, () => {
+        const prompt = a.email
+          ? t(`Envoyer une invitation à laisser un avis à ${a.email} ?`, `Bewertungsanfrage an ${a.email} senden?`)
+          : t('Marquer la séance comme effectuée sans envoyer d’e-mail ?', 'Termin ohne E-Mail als erfolgt markieren?')
+        if (confirm(prompt)) run('attended')
+      }, 'save-entry')
+    }
+    const remove = a.kind !== 'block' ? t('Annuler le rendez-vous','Termin absagen') : release
     add(remove, () => {
       if (confirm(`${remove} ?\n${range} · ${time}`)) run('cancel')
     }, 'remove-entry')
