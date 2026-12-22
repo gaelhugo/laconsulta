@@ -1,0 +1,9 @@
+CREATE TABLE news (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  day TEXT NOT NULL,
+  title_fr TEXT NOT NULL,
+  body_fr TEXT NOT NULL,
+  title_de TEXT NOT NULL DEFAULT '',
+  body_de TEXT NOT NULL DEFAULT '',
+  published INTEGER NOT NULL DEFAULT 0 CHECK (published IN (0,1))
+) STRICT;

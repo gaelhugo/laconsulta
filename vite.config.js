@@ -8,7 +8,7 @@ export default defineConfig({
     'import.meta.env.VITE_BOOKING_ORIGIN': JSON.stringify(vars.API_ORIGIN || vars.PUBLIC_ORIGIN || '')
   },
   server: {
-    proxy: { '/api': 'http://127.0.0.1:8787' },
+    proxy: { '/api': { target:'http://127.0.0.1:8788', changeOrigin:true } },
     fs: { deny: ['.env', '.env.*', '*.pem', '**/.git/**', '**/.wrangler/**', '**/.dev.vars*'] }
   }
 })

@@ -10,7 +10,9 @@ const local = ['127.0.0.1','localhost'].includes(location.hostname)
 const hosted = local || location.hostname.endsWith('.workers.dev')
 const origin = hosted ? location.origin : import.meta.env.VITE_BOOKING_ORIGIN
 const hash = new URLSearchParams(location.hash.slice(1))
-addEventListener('hashchange', () => location.reload())
+addEventListener('hashchange', () => {
+  if (/^#(admin|don|book|login|confirm|manage)(=|&|$)/.test(location.hash)) location.reload()
+})
 if (['login','confirm','manage'].some(key => hash.has(key))) {
   history.replaceState(null, '', location.pathname + location.search + (hash.has('login') ? '#admin' : ''))
 }
@@ -53,7 +55,7 @@ async function api(path, body, scope = 'preview') {
   return data
 }
 
-export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
+export async function setupBooking({ t, weekdays, phone, reviews }) {
   const lang = document.documentElement.lang
   const errors = {
     invalid: t('Vérifie les champs du formulaire.', 'Bitte überprüfe deine Eingaben.'),
@@ -74,7 +76,7 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
   }
   dialog.addEventListener('close', () => {
     if (dialog.open) return
-    if (location.hash === '#admin' && q('#close')) history.replaceState(null, '', location.pathname + location.search)
+    if (['#admin','#don'].includes(location.hash) && q('#close')) history.replaceState(null, '', location.pathname + location.search)
     dialog.replaceChildren()
   })
   function fail(error) {
@@ -132,7 +134,7 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
   }
 
   const titleOf = s => s ? t(s.title_fr, s.title_de || s.title_fr) : t('Prestation', 'Behandlung')
-  const detailOf = s => s ? t(s.details_fr, s.details_de) : ''
+  const detailOf = s => t(s.details_fr, s.details_de || s.details_fr)
   let catalog
   try {
     catalog = await api('catalog')
@@ -155,9 +157,9 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
   function renderCatalog(data) {
     catalog = data
     const list = document.querySelector('#service-list')
-    list.innerHTML = data.services.map((service, i) => `<article>
-      <img src="${photos[service.photo >= 0 ? service.photo : i % photos.length]}" alt="" loading="lazy">
-      <h3>${html(titleOf(service))}${detailOf(service) ? `<small class="service-desc">${html(detailOf(service))}</small>` : ''}</h3><span>${service.duration} min</span><strong>${money(service.price_centimes)}</strong>
+    list.innerHTML = data.services.map(service => `<article>
+      <div><h3>${html(titleOf(service))}</h3>${detailOf(service) ? `<p class="service-desc">${html(detailOf(service))}</p>` : ''}</div>
+      <span>${service.duration} min</span><strong>${money(service.price_centimes)}</strong>
       <a class="pill" data-service="${service.slug}" href="?lang=${lang}#book=${service.slug}">${t('Choisir ↗','Wählen ↗')}</a>
     </article>`).join('')
     list.querySelectorAll('[data-service]').forEach(link => {
@@ -173,6 +175,16 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
     const verified = document.querySelector('#verified')
     document.querySelectorAll('.don-link')
       .forEach(link => { link.hidden = !data.config?.donation_iban })
+    const news = data.news || []
+    document.querySelector('#actualites').hidden = !news.length
+    document.querySelector('a[href="#actualites"]').hidden = !news.length
+    const date = new Intl.DateTimeFormat(lang, { dateStyle:'long', timeZone:'UTC' })
+    document.querySelector('#news-list').innerHTML = news.map(item => `<article>
+      <time datetime="${html(item.day)}">${date.format(new Date(item.day))}</time>
+      <div lang="${lang === 'de' && item.title_de ? 'de' : 'fr'}">
+        <h3>${html(t(item.title_fr, item.title_de || item.title_fr))}</h3>
+        <p>${html(t(item.body_fr, item.body_de || item.body_fr))}</p>
+      </div></article>`).join('')
     document.querySelector('#review-count').textContent = reviews(data.reviews.length)
     const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
     const per = 12
@@ -200,6 +212,7 @@ export async function setupBooking({ t, weekdays, phone, photos, reviews }) {
     }
   }
   renderCatalog(catalog)
+  if (hash.has('actualites')) document.querySelector('#actualites').scrollIntoView()
   if (!catalog.adminReady) {
     if (location.hash) fail(new Error('offline'))
     return

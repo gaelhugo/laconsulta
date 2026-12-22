@@ -1,5 +1,5 @@
 import { createPlanner } from './agenda.js'
-import { renderSettings, renderReviews } from './admin-panels.js'
+import { renderSettings, renderReviews, renderNews } from './admin-panels.js'
 
 export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors }) {
   let panel = 'agenda'
@@ -8,7 +8,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
   const call = (action, params) => adminApi('admin', { action, ...params })
   const planner = createPlanner({ t, weekdays, html, q, call, load, errors })
   const dialog = document.querySelector('dialog')
-  const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), reviews:t('Avis','Bewertungen') }
+  const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), news:'News', reviews:t('Avis','Bewertungen') }
 
   function login(message = '') {
     clearTimeout(refresh)
@@ -44,7 +44,8 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
         load()
       }
     }
-    q('#logout').onclick = async () => {
+    if (import.meta.env.DEV) q('#logout').remove()
+    else q('#logout').onclick = async () => {
       try { await call('logout'); login() } catch (error) { onError(error) }
     }
     q('#close').onclick = () => dialog.close()
@@ -58,7 +59,8 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
 
   async function save(action, fields) {
     const result = await call(action, fields)
-    renderCatalog(await api('catalog'))
+    // A refresh failure must not turn a successful insert into a second insert on retry.
+    try { renderCatalog(await api('catalog')) } catch (error) { fail(error) }
     return result
   }
   const busy = () => document.hidden || q('.event-dialog, .rubberband, :focus-visible')
@@ -68,7 +70,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
     try {
       const [from,to] = planner.range()
       const [data, catalog] = await Promise.all([
-        call('list', { from, to }),
+        panel === 'news' ? call('newsList') : call('list', { from, to }),
         panel === 'settings' ? api('catalog') : null
       ])
       if (id !== requestId) return
@@ -87,6 +89,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
       root.dataset.panel = panel
       const options = { root, t, html, save, fail:onError, title:panels[panel] }
       if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services:data.services })
+      else if (panel === 'news') renderNews({ ...options, news:data.news })
       else if (panel === 'reviews') renderReviews({ ...options, reviews:data.reviews })
       else {
         planner.render(data)

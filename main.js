@@ -38,12 +38,10 @@ const appointment = index => `<a class="pill" data-service="${index}" href="#boo
 document.querySelector('main').innerHTML = `
   <header>
     <a class="brand" href="./">LA<br>CONSULTA</a>
-    <nav><a href="#soins">${care}</a><a href="#cabinet">${about}</a><a href="#contact">${info}</a>
-      <a class="don-link" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a></nav>
+    <nav><a href="#actualites" hidden>News</a><a href="#soins">${care}</a><a href="#cabinet">${about}</a><a href="#contact">${info}</a></nav>
     <div class="langs"><a href="?lang=fr" aria-current="${!de}">FR</a> / <a href="?lang=de" aria-current="${de}">DE</a></div>
-    <a class="pill" href="#soins">${t('Réserver', 'Buchen')} ↗</a>
+    <a class="pill don-link" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a>
   </header>
-  <a class="don-link don-hero" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a>
   <section class="hero">
     <div class="intro">
       <div class="aura">${star}${star}${star}</div>
@@ -59,10 +57,13 @@ document.querySelector('main').innerHTML = `
         <button aria-label="${t('Suivante','Weiter')}">→</button></div>
     </div>
   </section>
+  <section id="actualites" class="wrap" hidden>
+    <div class="heading"><h2>${star} News</h2></div>
+    <div id="news-list"></div>
+  </section>
   <section id="soins" class="wrap">
     <div class="heading"><h2>${star} ${care}</h2></div>
     <div id="service-list">${services.map((name, i) => `<article>
-      <img src="${photos[[1,4,2,3,0,6][i]]}" alt="" loading="lazy">
       <h3>${name}</h3><span>${durations[i]} min</span><strong>120 CHF</strong>${appointment(i)}
     </article>`).join('')}</div>
     <p>${t('Paiement sur place en espèces ou par TWINT. Toute annulation à moins de 48 h du rendez-vous est facturée intégralement.',
@@ -114,4 +115,4 @@ document.querySelectorAll('.controls button').forEach((button, i) => {
     document.querySelector('output').textContent = `0${current + 1} / 07`
   }
 })
-setupBooking({ t, weekdays, phone, photos, reviews })
+setupBooking({ t, weekdays, phone, reviews })

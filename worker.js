@@ -24,14 +24,15 @@ async function slots(env, date, service, exclude = 0, admin = false) {
 }
 
 async function publicData(env) {
-  const [services, hours, reviews, config] = await env.DB.batch([
+  const [services, hours, reviews, config, news] = await env.DB.batch([
     sql(env, 'SELECT * FROM services WHERE active=1 ORDER BY position,id'),
     sql(env, 'SELECT * FROM opening_hours ORDER BY weekday,start_min'),
     sql(env, `SELECT ${publicReview} FROM reviews WHERE published=1 ORDER BY created DESC LIMIT 100`),
-    sql(env, 'SELECT key,value FROM settings')
+    sql(env, 'SELECT key,value FROM settings'),
+    sql(env, 'SELECT * FROM news WHERE published=1 ORDER BY day DESC,id DESC')
   ])
   return { services: services.results, hours: hours.results, reviews: reviews.results,
-    config: Object.fromEntries(config.results.map(r => [r.key, r.value])),
+    news: news.results, config: Object.fromEntries(config.results.map(r => [r.key, r.value])),
     ready: ready(env), adminReady:mailConfigured(env) }
 }
 
@@ -106,6 +107,11 @@ async function settings(env, b) {
   await env.DB.batch(statements)
 }
 
+function paragraphs(value, max) {
+  check(typeof value === 'string' && value.trim() && value.length <= max && !/[\x00-\x09\x0b-\x1f]/.test(value))
+  return value.trim()
+}
+
 async function editServices(env, b) {
   check(Array.isArray(b.items) && b.items.length <= 50 && Array.isArray(b.remove) && b.remove.length <= 50)
   const statements = []
@@ -113,25 +119,25 @@ async function editServices(env, b) {
     const item = {
       title_fr: text(s.title_fr, 160),
       title_de: text(s.title_de, 160),
-      details_fr: s.details_fr ? text(s.details_fr, 300) : '',
-      details_de: s.details_de ? text(s.details_de, 300) : '',
+      details_fr: s.details_fr ? paragraphs(s.details_fr, 1000) : '',
+      details_de: s.details_de ? paragraphs(s.details_de, 1000) : '',
       duration: s.duration, price_centimes: s.price_centimes,
-      position: s.position ?? 999, photo: s.photo ?? -1, active: s.active ? 1 : 0
+      position: s.position ?? 999, active: s.active ? 1 : 0
     }
     check(Number.isInteger(item.duration) && item.duration > 0 && item.duration <= 1440)
     check(Number.isInteger(item.price_centimes) && item.price_centimes >= 0 && item.price_centimes <= 1000000)
-    check(Number.isInteger(item.position) && Number.isInteger(item.photo) && item.photo >= -1 && item.photo <= 6)
+    check(Number.isInteger(item.position))
     if (s.id) {
       check(Number.isInteger(s.id))
       statements.push(sql(env, `UPDATE services SET title_fr=?,title_de=?,details_fr=?,details_de=?,
-        duration=?,price_centimes=?,position=?,photo=?,active=? WHERE id=?`,
+        duration=?,price_centimes=?,position=?,active=? WHERE id=?`,
         item.title_fr, item.title_de, item.details_fr, item.details_de, item.duration,
-        item.price_centimes, item.position, item.photo, item.active, s.id))
+        item.price_centimes, item.position, item.active, s.id))
     } else {
       statements.push(sql(env, `INSERT INTO services(slug,duration,price_centimes,title_fr,title_de,
-        details_fr,details_de,active,position,photo) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+        details_fr,details_de,active,position) VALUES(?,?,?,?,?,?,?,?,?)`,
         `soin-${crypto.randomUUID().slice(0, 8)}`, item.duration, item.price_centimes,
-        item.title_fr, item.title_de, item.details_fr, item.details_de, item.active, item.position, item.photo))
+        item.title_fr, item.title_de, item.details_fr, item.details_de, item.active, item.position))
     }
   }
   for (const id of b.remove) {
@@ -145,7 +151,29 @@ async function editServices(env, b) {
   await env.DB.batch(statements)
 }
 
-async function adminAction(env, b, ctx) {
+export async function adminAction(env, b, ctx) {
+  if (b.action === 'newsList') {
+    return { news: (await sql(env, 'SELECT * FROM news ORDER BY day DESC,id DESC').all()).results }
+  }
+  if (b.action === 'news') {
+    check(b.id == null || Number.isInteger(b.id))
+    if (b.delete === true) {
+      check(Number.isInteger(b.id))
+      await sql(env, 'DELETE FROM news WHERE id=?', b.id).run()
+      return { deleted:true }
+    }
+    dayOf(b.day)
+    check(typeof b.published === 'boolean' && Boolean(b.title_de) === Boolean(b.body_de))
+    const values = [b.day, text(b.title_fr, 140), paragraphs(b.body_fr, 3000),
+      b.title_de ? text(b.title_de, 140) : '', b.body_de ? paragraphs(b.body_de, 3000) : '', Number(b.published)]
+    const result = b.id == null
+      ? await sql(env, `INSERT INTO news(day,title_fr,body_fr,title_de,body_de,published)
+          VALUES(?,?,?,?,?,?) RETURNING id`, ...values).first()
+      : await sql(env, `UPDATE news SET day=?,title_fr=?,body_fr=?,title_de=?,body_de=?,published=?
+          WHERE id=? RETURNING id`, ...values, b.id).first()
+    check(result, 'invalid', 404)
+    return result
+  }
   if (b.action === 'list') {
     dayOf(b.from)
     dayOf(b.to)
@@ -254,7 +282,7 @@ async function route(request, env, ctx, headers) {
   check(sameOrigin &&
     request.headers.get('Content-Type') === 'application/json', 'forbidden', 403)
   const raw = await request.text()
-  check(raw.length <= 12000)
+  check(raw.length <= (path === '/api/admin' ? 150000 : 12000))
   const b = JSON.parse(raw)
   check(b && typeof b === 'object')
   if (path === '/api/login') {

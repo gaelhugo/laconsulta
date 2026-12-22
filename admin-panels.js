@@ -25,9 +25,69 @@ function handleSave(form, t, fail, persist) {
   }
 }
 
+export function renderNews({ root, title, t, news, save, fail, html }) {
+  root.innerHTML = `<div class="admin-panel">
+    <div class="panel-head"><h3>${title}</h3>
+      <button type="button" class="panel-primary">+ ${t('Ajouter une actualité','Beitrag erstellen')}</button>
+    </div>
+    <div class="panel-scroll"><div class="review-list news-editor">
+      <p>${t('Seules les actualités publiées sont visibles, de la plus récente à la plus ancienne. Sans traduction allemande, le texte français s’affiche.',
+        'Nur veröffentlichte Beiträge sind sichtbar, die neuesten zuerst. Ohne Übersetzung erscheint der französische Text.')}</p>
+      <div class="news-items"></div>
+    </div></div></div>`
+  const list = root.querySelector('.news-items')
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Zurich' }).format(new Date())
+  function editor(item = {}) {
+    let id = item.id
+    const form = document.createElement('form')
+    form.innerHTML = `<label>${t('Date affichée','Angezeigtes Datum')}
+      <input type="date" name="day" value="${html(item.day || today)}" required></label>
+      ${['fr','de'].map(lang => `<fieldset><legend>${lang === 'fr' ? 'Français' : t('Allemand (facultatif)','Deutsch (optional)')}</legend>
+        <label>${t('Titre','Titel')}<input name="title_${lang}" maxlength="140" value="${html(item['title_'+lang])}" ${lang === 'fr' ? 'required' : ''}></label>
+        <label>${t('Texte','Text')}<textarea name="body_${lang}" rows="4" maxlength="3000" ${lang === 'fr' ? 'required' : ''}>${html(item['body_'+lang])}</textarea></label>
+      </fieldset>`).join('')}
+      <div class="review-controls">
+        <label><input name="published" type="checkbox" ${item.published ? 'checked' : ''}> ${t('Publier sur le site','Veröffentlichen')}</label>
+        <span role="status"></span>
+        <button type="button">${t('Supprimer','Löschen')}</button>
+        <button class="panel-primary" type="submit">${t('Enregistrer','Speichern')}</button>
+      </div>`
+    const remove = form.querySelector('[type=button]')
+    remove.onclick = async () => {
+      if (!id) return form.remove()
+      if (!confirm(t('Supprimer cette actualité ?','Diesen Beitrag löschen?'))) return
+      remove.disabled = true
+      try { await save('news', { id, delete:true }); form.remove() }
+      catch (error) { fail(error) }
+      finally { remove.disabled = false }
+    }
+    handleSave(form, t, fail, async () => {
+      const fields = Object.fromEntries(new FormData(form))
+      fields.published = form.elements.published.checked
+      fields.body_de = fields.body_de.trim()
+      fields.title_de = fields.title_de.trim()
+      if (!!fields.title_de !== !!fields.body_de) {
+        const missing = fields.title_de ? form.elements.body_de : form.elements.title_de
+        missing.setCustomValidity(t('Complète la traduction allemande ou vide les deux champs.', 'Übersetzung ergänzen oder beide Felder leeren.'))
+        missing.reportValidity()
+        missing.setCustomValidity('')
+        throw new Error('invalid')
+      }
+      remove.disabled = true
+      try { id = (await save('news', { id, ...fields })).id }
+      finally { remove.disabled = false }
+    })
+    return form
+  }
+  for (const item of news) list.append(editor(item))
+  root.querySelector('.panel-primary').onclick = () => {
+    const form = editor()
+    list.prepend(form)
+    form.elements.title_fr.focus()
+  }
+}
+
 export function renderSettings({ root, title, t, catalog, weekdays, services, save, fail, html }) {
-  const photoOptions = photo =>
-    [-1,0,1,2,3,4,5,6].map(n => `<option value="${n}" ${n === photo ? 'selected' : ''}>${n < 0 ? '—' : `Photo ${n + 1}`}</option>`).join('')
   const serviceCard = (s = {}) => `<div class="service-card" data-id="${s.id ?? ''}">
       <div class="svc-head">
         <input class="svc-title" data-f="title_fr" maxlength="160" required
@@ -36,15 +96,12 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
       </div>
       <input class="svc-line" data-f="title_de" maxlength="160" required
         placeholder="${t('Nom (DE)','Name (DE)')}" value="${html(s.title_de)}">
-      <input class="svc-line" data-f="details_fr" maxlength="300"
-        placeholder="${t('Description FR (facultatif)','Beschreibung FR')}" value="${html(s.details_fr)}">
-      <input class="svc-line" data-f="details_de" maxlength="300"
-        placeholder="${t('Description DE (facultatif)','Beschreibung DE')}" value="${html(s.details_de)}">
+      ${['fr','de'].map(lang => `<label>${t('Description','Beschreibung')} ${lang.toUpperCase()}
+        <textarea class="svc-line" data-f="details_${lang}" rows="4" maxlength="1000">${html(s['details_'+lang])}</textarea></label>`).join('')}
       <div class="svc-nums">
         <label>${t('Durée','Dauer')}<input data-f="duration" type="number" min="5" max="1440" step="5" value="${s.duration ?? 60}" required> min</label>
         <label>${t('Prix','Preis')}<input data-f="price" type="number" min="0" max="10000" step=".01" value="${s.price_centimes != null ? s.price_centimes / 100 : 120}" required> CHF</label>
         <label>${t('Ordre','Reihenfolge')}<input data-f="position" type="number" min="0" value="${s.position ?? 999}" required></label>
-        <label>${t('Photo','Foto')}<select data-f="photo">${photoOptions(s.photo ?? -1)}</select></label>
         <label class="svc-active"><input data-f="active" type="checkbox" ${s.active !== 0 ? 'checked' : ''}> ${t('Active','Aktiv')}</label>
       </div>
     </div>`
@@ -141,7 +198,6 @@ export function renderSettings({ root, title, t, catalog, weekdays, services, sa
         duration: Math.round(field('duration').valueAsNumber),
         price_centimes: Math.round(field('price').valueAsNumber * 100),
         position: Math.round(field('position').valueAsNumber),
-        photo: Number(field('photo').value),
         active: field('active').checked
       }
     })

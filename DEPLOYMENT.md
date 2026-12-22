@@ -8,7 +8,7 @@
 
 ## Développement
 
-Avec Node 24 : `npm ci`, `npm test`, `npm run build`, `npm run db:local`, puis `npm run api:local`. Pour tester la préversion locale, définir `PREVIEW_PASSWORD` dans `.dev.vars` (ignoré par Git) avec une valeur de test. Ne pas y mettre le compte de messagerie de production. `npm run dev` sert uniquement l'interface Vite, sans protection : ne pas l'exposer sur Internet.
+Avec Node 24 : `npm ci`, `npm test`, `npm run build`, `npm run db:local`, puis `npm run api:local`. Dans un second terminal, lancer `npm run dev`. Le serveur de développement donne accès à l’agenda local sans authentification et neutralise les envois d’e-mails. Ne pas exposer ces serveurs sur Internet. Ne jamais déployer `server/local.js`.
 
 `npm test` utilise une base SQLite en mémoire et des e-mails simulés. Le test ne contacte ni les clients ni la base distante.
 

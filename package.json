@@ -6,7 +6,7 @@
     "dev": "vite",
     "test": "node --test",
     "db:local": "wrangler d1 migrations apply DB --local",
-    "api:local": "wrangler dev --local",
+    "api:local": "wrangler dev server/local.js --local --ip 127.0.0.1 --port 8788",
     "build": "vite build --base=./",
     "preview": "vite preview"
   },

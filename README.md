@@ -23,7 +23,8 @@ Navigateur ──► GitHub Pages (laconsulta.ch)   sert index.html + assets (di
 
 ## Fonctionnalités
 
-- **Catalogue dynamique** : les prestations (titres FR/DE, descriptions, durées, prix, photos, ordre, activation) sont stockées en D1 et éditables dans l'admin.
+- **Catalogue dynamique** : les prestations (titres et descriptions FR/DE, durées, prix, ordre, activation) sont stockées en D1 et éditables dans l'admin. Les photos sont réservées à la présentation du cabinet.
+- **News** : ajouter une actualité dans l’onglet News, renseigner la date affichée, le titre et le texte en français, puis éventuellement leur traduction allemande. Enregistrer sans cocher « Publier sur le site » conserve un brouillon. La date sert au tri, pas à la programmation. Sans publication, la section et son lien sont masqués.
 - **Réservation** : choix du soin → créneau → coordonnées → e-mail de confirmation (lien à usage unique, validité 15 min) → rendez-vous confirmé.
 - **Rappels** : un e-mail de rappel 24 h avant le rendez-vous (file `outbox`, cron toutes les 5 min).
 - **Gestion client** : liens `#manage=` pour reprogrammer ou annuler.
@@ -55,13 +56,13 @@ Prérequis : Node 24.
 ```bash
 npm ci
 npm run db:local      # applique les migrations sur la D1 locale
-npm run api:local     # démarre le Worker en local (wrangler dev)
-npm run dev           # Vite seul (interface sans API, ne pas exposer)
+npm run api:local     # Worker de développement sur 127.0.0.1:8788
+npm run dev           # dans un second terminal, interface Vite
 npm test              # tests node:test (8 tests, base en mémoire)
 npm run build         # build production dans dist/
 ```
 
-Les variables locales (mot de passe de préversion de test, SMTP factice, liste d'admins) se définissent dans `.dev.vars` — ce fichier est ignoré par Git.
+Ouvrir `http://localhost:5173/#admin` pour accéder directement à la D1 locale. Le serveur de développement `server/local.js` désactive la préversion et les envois d’e-mails. Aucun identifiant n’est nécessaire. Ne pas exposer ces serveurs sur le réseau. Le Worker déployé utilise exclusivement `worker.js`.
 
 ## Déploiement
 

@@ -44,7 +44,7 @@ dialog.planner .event-dialog button.remove-entry { background:#ffe9e9; color:#a5
 .event-dialog button:hover { filter:brightness(.96) }
 .planner button:focus-visible { outline:2px solid var(--blue); outline-offset:-2px }
 .planner > .toolbar {
-  flex-wrap:nowrap; border-bottom:1px solid var(--rule); padding:0 20px;
+  flex-wrap:nowrap; overflow-x:auto; border-bottom:1px solid var(--rule); padding:0 20px;
   min-height:68px; margin:0; gap:6px;
 }
 .planner-brand { font-size:19px; font-weight:650; letter-spacing:-.6px; min-width:217px; display:flex; gap:13px; align-items:center }

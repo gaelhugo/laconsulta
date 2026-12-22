@@ -111,6 +111,28 @@ test('time blocks change availability, preserve appointments on conflict and can
   assert.equal((await admin(edit)).status, 409)
 })
 
+test('news drafts stay private until published and can be withdrawn or deleted', async () => {
+  const { call, token } = fixture()
+  const visible = async () => (await call('catalog')).data.news
+  const draft = { action:'news', day:'2026-12-22', title_fr:'Horaires', body_fr:'Lundi\nMardi', published:false }
+  assert.equal((await call('admin', draft)).status, 401)
+  await call('login', { email:'admin@example.org' })
+  const { cookie } = await call('session', { token:token('login') })
+  const admin = data => call('admin', data, cookie)
+  const { id } = (await admin(draft)).data
+  assert.ok(id)
+  assert.deepEqual(await visible(), [])
+  assert.equal((await admin({ action:'newsList' })).data.news[0].body_fr, draft.body_fr)
+  assert.equal((await admin({ ...draft, id, title_de:'Zeiten', published:true })).status, 400)
+  const post = { ...draft, id, title_de:'Zeiten', body_de:'Montag', published:true }
+  await admin(post)
+  assert.equal((await visible())[0].body_de, 'Montag')
+  await admin({ ...draft, id })
+  assert.deepEqual(await visible(), [])
+  await admin({ action:'news', id, delete:true })
+  assert.deepEqual((await admin({ action:'newsList' })).data.news, [])
+})
+
 test('services can be added, edited, archived or deleted', async () => {
   const { call, token } = fixture()
   await call('login', { email: 'admin@example.org' })
@@ -119,14 +141,16 @@ test('services can be added, edited, archived or deleted', async () => {
   const list = async () => (await admin({ action:'list', from:'2041-01-01', to:'2041-01-07' })).data.services
 
   // Add a service and edit an existing one
-  const item = { title_fr:'Nouveau soin', title_de:'Neue Behandlung', details_fr:'Desc', details_de:'',
-    duration:30, price_centimes:5000, position:70, photo:2, active:true }
+  assert.ok((await list()).every(s => s.details_fr && s.details_de))
+  const item = { title_fr:'Nouveau soin', title_de:'Neue Behandlung', details_fr:'Desc\nSuite', details_de:'',
+    duration:30, price_centimes:5000, position:70, active:true }
   const edit = { id:6, title_fr:'Soin renommé', title_de:'Umbenannt', details_fr:'', details_de:'',
-    duration:70, price_centimes:12000, position:60, photo:-1, active:true }
+    duration:70, price_centimes:12000, position:60, active:true }
   assert.equal((await admin({ action:'services', items:[item,edit], remove:[] })).status, 200)
   let services = await list()
   assert.equal(services.length, 7)
   const added = services.find(s => s.title_fr === 'Nouveau soin')
+  assert.equal(added.details_fr, item.details_fr)
   assert.ok(added && added.slug && added.active === 1)
   assert.equal(services.find(s => s.id === 6).title_fr, 'Soin renommé')
 
