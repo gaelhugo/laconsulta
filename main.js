@@ -8,6 +8,21 @@ import { setupBooking } from './booking.js'
 const de = new URLSearchParams(location.search).get('lang') === 'de'
 const t = (fr, german) => de ? german : fr
 document.documentElement.lang = t('fr', 'de')
+const seo = {
+  title: t('La Consulta · Massage & soins énergétiques à Fribourg',
+    'La Consulta · Massage & Energiearbeit in Freiburg'),
+  description: t("Bodhypnosis®, massage intuitif à l'huile douce, massage aux pierres et soins énergétiques à Fribourg. Réserve ton soin en ligne.",
+    'Bodhypnosis®, intuitive Massage mit sanftem Öl, Steinmassage und Energiearbeit in Freiburg. Jetzt online buchen.'),
+  url: `https://laconsulta.ch/${de ? '?lang=de' : ''}`
+}
+document.title = seo.title
+document.querySelector('meta[name=description]').content = seo.description
+document.querySelector('link[rel=canonical]').href = seo.url
+document.querySelector('meta[property="og:title"]').content = seo.title
+document.querySelector('meta[property="og:description"]').content = seo.description
+document.querySelector('meta[property="og:url"]').content = seo.url
+document.querySelector('meta[name="twitter:title"]').content = seo.title
+document.querySelector('meta[name="twitter:description"]').content = seo.description
 const phone = '+41791030284'
 const services = [
   t('Bodhypnosis 3D music & soin énergétique', 'Bodhypnosis mit 3D-Musik & Energiearbeit'),
