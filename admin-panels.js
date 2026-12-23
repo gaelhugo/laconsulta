@@ -63,11 +63,16 @@ export function renderNews({ root, title, t, news, save, fail, html, media }) {
     const imageField = form.elements.image
     async function resize(file) {
       const bitmap = await createImageBitmap(file)
-      const scale = Math.min(1, 1400 / bitmap.width, 1400 / bitmap.height)
+      const source = bitmap.width / bitmap.height
+      const w = source > 9 / 16 ? Math.round(bitmap.height * 9 / 16) : bitmap.width
+      const h = source > 9 / 16 ? bitmap.height : Math.round(bitmap.width * 16 / 9)
+      const scale = Math.min(1, 720 / w)
       const canvas = document.createElement('canvas')
-      canvas.width = Math.round(bitmap.width * scale)
-      canvas.height = Math.round(bitmap.height * scale)
-      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      canvas.width = Math.round(w * scale)
+      canvas.height = Math.round(h * scale)
+      canvas.getContext('2d').drawImage(bitmap,
+        (bitmap.width - w) / 2, (bitmap.height - h) / 2, w, h,
+        0, 0, canvas.width, canvas.height)
       const blob = await new Promise(done => canvas.toBlob(done, 'image/webp', 0.82))
       return new Promise(done => {
         const reader = new FileReader()

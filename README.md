@@ -32,7 +32,7 @@ Navigateur ──► GitHub Pages (laconsulta.ch)   sert index.html + assets (di
 - **Avis** : après une séance marquée « effectuée », invitation par e-mail → formulaire → modération admin (publier/répondre/supprimer). Les avis importés passent par la même modération. Affichage public : étoiles, pagination 12/page.
 - **Don** : lien « Un don pour le secret » affiché si un IBAN est renseigné dans les réglages admin.
 - **Admin** : accès via `/#admin`, connexion par lien e-mail à usage unique (session Bearer 8 h). Onglets : agenda, prestations, avis, réglages (horaires, IBAN, texte du don).
-- **Préversion** : tant que `PREVIEW_REQUIRED="true"`, l'API exige une session de préversion (`/api/preview`). Le HTML reste public.
+- **Préversion** : désactivée (`PREVIEW_REQUIRED="false"`), le site est public. Repasser à `"true"` réactive l'écran de connexion pour les assets et l'API (`/api/preview`).
 
 ## API (Worker)
 

@@ -81,7 +81,7 @@ article:last-of-type { border-bottom:1px solid var(--line) }
 #news-list article + article { border-top:1px solid var(--line) }
 #news-list time { font-size:.85rem; letter-spacing:.04em; color:#655273; padding-top:.25rem }
 #news-list p { max-width:72ch; margin:.55rem 0 0; white-space:pre-line }
-.news-photo { display:block; width:100%; max-width:34rem; max-height:20rem; object-fit:cover; border-radius:.9rem; margin:.6rem 0 }
+.news-photo { display:block; width:min(100%,21rem); aspect-ratio:9/16; object-fit:cover; border-radius:.9rem; margin:.6rem 0 }
 .wrap > p { font-size:.92rem }
 .columns { gap:7vw }
 .columns > img { width:100%; border-radius: 24px }

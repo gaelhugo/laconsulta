@@ -3,7 +3,7 @@
 ## Environnements
 
 - GitHub Pages sert l'application `dist/` sur `https://laconsulta.ch`. Le Worker `laconsulta-api` n'expose que l'API (`/api/`) ; le SPA l'appelle en `fetch` cross-origin (`API_ORIGIN`), donc l'URL visible reste toujours `laconsulta.ch`. La base liée à `DB` est `laconsulta-eu`.
-- `PREVIEW_REQUIRED` vaut `"true"` pendant la préversion : `/api/*` exige une session de préversion (jeton Bearer obtenu via `/api/preview`, ou cookie sur `workers.dev`). Limite connue : le HTML/CSS/photos servis par Pages sont publics ; seules les données et opérations restent protégées. La connexion de préversion ne donne aucun droit d'administration. Les administrateurs se connectent via `/#admin` et un lien à usage unique (jeton Bearer, durée 8 h).
+- `PREVIEW_REQUIRED` vaut `"false"` : le site est public. Repasser à `"true"` réactive la préversion (`/api/*` exige alors une session de préversion, jeton Bearer via `/api/preview` ou cookie sur `workers.dev`). La connexion de préversion ne donne aucun droit d'administration. Les administrateurs se connectent via `/#admin` et un lien à usage unique (jeton Bearer, durée 8 h).
 - Les envois utilisent `reservation@laconsulta.ch` via le serveur SMTP Infomaniak en TLS sur le port 465. Sans `SMTP_PASSWORD`, les opérations de réservation en production sont désactivées.
 
 ## Développement
