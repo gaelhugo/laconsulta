@@ -25,7 +25,7 @@ function handleSave(form, t, fail, persist) {
   }
 }
 
-export function renderNews({ root, title, t, news, save, fail, html }) {
+export function renderNews({ root, title, t, news, save, fail, html, media }) {
   root.innerHTML = `<div class="admin-panel">
     <div class="panel-head"><h3>${title}</h3>
       <button type="button" class="panel-primary">+ ${t('Ajouter une actualité','Beitrag erstellen')}</button>
@@ -46,13 +46,55 @@ export function renderNews({ root, title, t, news, save, fail, html }) {
         <label>${t('Titre','Titel')}<input name="title_${lang}" maxlength="140" value="${html(item['title_'+lang])}" ${lang === 'fr' ? 'required' : ''}></label>
         <label>${t('Texte','Text')}<textarea name="body_${lang}" rows="4" maxlength="3000" ${lang === 'fr' ? 'required' : ''}>${html(item['body_'+lang])}</textarea></label>
       </fieldset>`).join('')}
+      <fieldset><legend>${t('Image (facultative)','Bild (optional)')}</legend>
+        <div class="news-media" hidden><img alt=""><button type="button" class="media-del">✕ ${t('Retirer','Entfernen')}</button></div>
+        <input type="file" name="media" accept="image/*">
+        <input type="hidden" name="image" value="${item.image ?? ''}">
+      </fieldset>
       <div class="review-controls">
         <label><input name="published" type="checkbox" ${item.published ? 'checked' : ''}> ${t('Publier sur le site','Veröffentlichen')}</label>
         <span role="status"></span>
         <button type="button">${t('Supprimer','Löschen')}</button>
         <button class="panel-primary" type="submit">${t('Enregistrer','Speichern')}</button>
       </div>`
-    const remove = form.querySelector('[type=button]')
+    const remove = form.querySelector('.review-controls [type=button]')
+    const mediaBox = form.querySelector('.news-media')
+    const fileInput = form.elements.media
+    const imageField = form.elements.image
+    async function resize(file) {
+      const bitmap = await createImageBitmap(file)
+      const scale = Math.min(1, 1400 / bitmap.width, 1400 / bitmap.height)
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(bitmap.width * scale)
+      canvas.height = Math.round(bitmap.height * scale)
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      const blob = await new Promise(done => canvas.toBlob(done, 'image/webp', 0.82))
+      return new Promise(done => {
+        const reader = new FileReader()
+        reader.onload = () => done(reader.result.split(',')[1])
+        reader.readAsDataURL(blob)
+      })
+    }
+    fileInput.onchange = async () => {
+      if (!fileInput.files[0]) return
+      fileInput.disabled = true
+      try {
+        const data = await resize(fileInput.files[0])
+        const { id: mediaId } = await save('media', { mime:'image/webp', data })
+        imageField.value = mediaId
+        mediaBox.querySelector('img').src = `data:image/webp;base64,${data}`
+        mediaBox.hidden = false
+      } catch (error) { fail(error) }
+      finally { fileInput.disabled = false; fileInput.value = '' }
+    }
+    mediaBox.querySelector('.media-del').onclick = () => {
+      imageField.value = ''
+      mediaBox.hidden = true
+    }
+    if (item.image) media(item.image).then(m => {
+      mediaBox.querySelector('img').src = `data:${m.mime};base64,${m.data}`
+      mediaBox.hidden = false
+    }).catch(() => {})
     remove.onclick = async () => {
       if (!id) return form.remove()
       if (!confirm(t('Supprimer cette actualité ?','Diesen Beitrag löschen?'))) return
@@ -64,6 +106,7 @@ export function renderNews({ root, title, t, news, save, fail, html }) {
     handleSave(form, t, fail, async () => {
       const fields = Object.fromEntries(new FormData(form))
       fields.published = form.elements.published.checked
+      fields.image = fields.image ? Number(fields.image) : null
       fields.body_de = fields.body_de.trim()
       fields.title_de = fields.title_de.trim()
       if (!!fields.title_de !== !!fields.body_de) {

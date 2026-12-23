@@ -157,23 +157,36 @@ export async function adminAction(env, b, ctx) {
   if (b.action === 'newsList') {
     return { news: (await sql(env, 'SELECT * FROM news ORDER BY day DESC,id DESC').all()).results }
   }
+  if (b.action === 'media') {
+    check(['image/jpeg','image/png','image/webp'].includes(b.mime) &&
+      typeof b.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(b.data) && b.data.length <= 420000)
+    return sql(env, 'INSERT INTO media(mime,data) VALUES(?,?) RETURNING id', b.mime, b.data).first()
+  }
   if (b.action === 'news') {
     check(b.id == null || Number.isInteger(b.id))
     if (b.delete === true) {
       check(Number.isInteger(b.id))
-      await sql(env, 'DELETE FROM news WHERE id=?', b.id).run()
+      const old = await sql(env, 'DELETE FROM news WHERE id=? RETURNING image', b.id).first()
+      if (old?.image) await sql(env, 'DELETE FROM media WHERE id=?', old.image).run()
       return { deleted:true }
     }
     dayOf(b.day)
     check(typeof b.published === 'boolean' && Boolean(b.title_de) === Boolean(b.body_de))
+    check(b.image == null || (Number.isInteger(b.image) && b.image > 0))
     const values = [b.day, text(b.title_fr, 140), paragraphs(b.body_fr, 3000),
-      b.title_de ? text(b.title_de, 140) : '', b.body_de ? paragraphs(b.body_de, 3000) : '', Number(b.published)]
+      b.title_de ? text(b.title_de, 140) : '', b.body_de ? paragraphs(b.body_de, 3000) : '',
+      Number(b.published), b.image ?? null]
+    const previous = b.id == null ? null
+      : await sql(env, 'SELECT image FROM news WHERE id=?', b.id).first()
     const result = b.id == null
-      ? await sql(env, `INSERT INTO news(day,title_fr,body_fr,title_de,body_de,published)
-          VALUES(?,?,?,?,?,?) RETURNING id`, ...values).first()
-      : await sql(env, `UPDATE news SET day=?,title_fr=?,body_fr=?,title_de=?,body_de=?,published=?
+      ? await sql(env, `INSERT INTO news(day,title_fr,body_fr,title_de,body_de,published,image)
+          VALUES(?,?,?,?,?,?,?) RETURNING id`, ...values).first()
+      : await sql(env, `UPDATE news SET day=?,title_fr=?,body_fr=?,title_de=?,body_de=?,published=?,image=?
           WHERE id=? RETURNING id`, ...values, b.id).first()
     check(result, 'invalid', 404)
+    if (previous?.image && previous.image !== b.image) {
+      await sql(env, 'DELETE FROM media WHERE id=?', previous.image).run()
+    }
     return result
   }
   if (b.action === 'list') {
@@ -287,6 +300,12 @@ async function route(request, env, ctx, headers) {
     return { token: await issue(env, 'session', now() + 43200, null, 'preview') }
   }
   if (request.method === 'GET' && path === '/api/catalog') return publicData(env)
+  if (request.method === 'GET' && path.startsWith('/api/media/')) {
+    const media = await sql(env, 'SELECT mime,data FROM media WHERE id=?',
+      Number(path.slice('/api/media/'.length))).first()
+    check(media, 'not_found', 404)
+    return media
+  }
   if (request.method === 'GET' && path === '/api/availability') {
     const date = url.searchParams.get('date')
     const service = url.searchParams.get('service')
@@ -299,7 +318,7 @@ async function route(request, env, ctx, headers) {
   check(sameOrigin &&
     request.headers.get('Content-Type') === 'application/json', 'forbidden', 403)
   const raw = await request.text()
-  check(raw.length <= (path === '/api/admin' ? 150000 : 12000))
+  check(raw.length <= (path === '/api/admin' ? 700000 : 12000))
   const b = JSON.parse(raw)
   check(b && typeof b === 'object')
   if (path === '/api/login') {

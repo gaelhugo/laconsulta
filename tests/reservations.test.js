@@ -188,6 +188,26 @@ test('news drafts stay private until published and can be withdrawn or deleted',
   assert.deepEqual((await admin({ action:'newsList' })).data.news, [])
 })
 
+test('news images upload once, serve publicly and are removed with the item', async () => {
+  const { call, token } = fixture()
+  await call('login', { email:'admin@example.org' })
+  const { cookie } = await call('session', { token:token('login') })
+  const admin = data => call('admin', data, cookie)
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const { id: image } = (await admin({ action:'media', mime:'image/png', data:pixel })).data
+  assert.ok(image)
+  const media = (await call(`media/${image}`)).data
+  assert.equal(media.mime, 'image/png')
+  assert.equal(media.data, pixel)
+  const { id } = (await admin({ action:'news', day:'2026-12-22', title_fr:'Photo',
+    body_fr:'Visuel', published:true, image })).data
+  const item = (await call('catalog')).data.news[0]
+  assert.equal(item.image, image)
+  assert.equal((await admin({ action:'news', day:'2026-12-22', title_fr:'Photo',
+    body_fr:'Visuel', published:true, image:null, id })).status, 200)
+  assert.equal((await call(`media/${image}`)).status, 404)
+})
+
 test('services can be added, edited, archived or deleted', async () => {
   const { call, token } = fixture()
   await call('login', { email: 'admin@example.org' })

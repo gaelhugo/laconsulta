@@ -89,7 +89,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
       root.dataset.panel = panel
       const options = { root, t, html, save, fail:onError, title:panels[panel] }
       if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services:data.services })
-      else if (panel === 'news') renderNews({ ...options, news:data.news })
+      else if (panel === 'news') renderNews({ ...options, news:data.news, media: id => adminApi('media/' + id) })
       else if (panel === 'reviews') renderReviews({ ...options, reviews:data.reviews })
       else {
         planner.render(data)

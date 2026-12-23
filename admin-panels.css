@@ -60,6 +60,8 @@ dialog.planner button.add-service:hover { background:#d3e4ff }
 .news-items fieldset { border:none; margin:16px 0; padding:0; min-width:0 }
 .news-items legend { font-weight:650; padding:0; color:var(--blue) }
 .news-items label { display:block; margin-top:8px }
+.news-media { display:flex; align-items:center; gap:12px; margin-top:8px }
+.news-media img { width:140px; height:90px; object-fit:cover; border-radius:8px; border:1px solid var(--rule) }
 .news-items input:not([type=checkbox]), .news-items textarea { display:block; width:100%; margin-top:4px }
 .news-items input[type=date] { max-width:180px }
 .review-title span, .scores { font-size:13px; color:var(--secondary) }

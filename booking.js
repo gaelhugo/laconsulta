@@ -183,8 +183,13 @@ export async function setupBooking({ t, weekdays, phone, reviews }) {
       <time datetime="${html(item.day)}">${date.format(new Date(item.day))}</time>
       <div lang="${lang === 'de' && item.title_de ? 'de' : 'fr'}">
         <h3>${html(t(item.title_fr, item.title_de || item.title_fr))}</h3>
+        ${item.image ? `<img class="news-photo" data-media="${item.image}" alt="${html(t(item.title_fr, item.title_de || item.title_fr))}" loading="lazy">` : ''}
         <p>${html(t(item.body_fr, item.body_de || item.body_fr))}</p>
       </div></article>`).join('')
+    document.querySelectorAll('.news-photo').forEach(img => {
+      api('media/' + img.dataset.media).then(m => { img.src = `data:${m.mime};base64,${m.data}` })
+        .catch(() => img.remove())
+    })
     document.querySelector('#review-count').textContent = reviews(data.reviews.length)
     const stars = score => `<span class="stars"><i style="width:${score / 5 * 100}%">★★★★★</i>★★★★★</span>`
     const per = 12

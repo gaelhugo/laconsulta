@@ -105,7 +105,9 @@ export async function scheduled(_event, env) {
     sql(env, 'DELETE FROM access_links WHERE expires<=unixepoch()'),
     sql(env, 'DELETE FROM throttles WHERE expires<=unixepoch()'),
     sql(env, 'DELETE FROM outbox WHERE until_at<=unixepoch()'),
-    sql(env, "DELETE FROM agenda WHERE status='pending' AND expires_at<=unixepoch()")
+    sql(env, "DELETE FROM agenda WHERE status='pending' AND expires_at<=unixepoch()"),
+    sql(env, `DELETE FROM media WHERE created < unixepoch()-86400
+      AND id NOT IN (SELECT image FROM news WHERE image IS NOT NULL)`)
   ])
   await flush(env)
 }
