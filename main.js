@@ -93,7 +93,8 @@ document.querySelector('main').innerHTML = `
     <a href="https://youtu.be/JoQQ8Nhv9-o">${t('Voir la vidéo', 'Video ansehen')} ↗</a></div>
   </section>
   <section id="avis" class="wrap">
-    <div class="heading"><h2>${star} ${t('Vos avis','Bewertungen')}</h2><span id="review-count"></span></div>
+    <div class="heading"><h2>${star} ${t('Vos avis','Bewertungen')}</h2><div><span id="review-count"></span>
+      <a class="greview" href="https://g.page/r/CUPmy1QOYONnEBM/review" target="_blank" rel="noopener">${t('Laisser un avis Google','Google-Bewertung schreiben')} ↗</a></div></div>
     <div id="verified"></div>
   </section>
   <footer id="contact"><div class="wrap columns">
