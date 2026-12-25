@@ -89,8 +89,6 @@ document.querySelector('main').innerHTML = `
     <img src="./photos/1.webp" alt="${labels[5]}" loading="lazy">
     <div><small>${about}</small><h2>${t('On est ensemble !', 'Wir sind miteinander verbunden!')}</h2>
     <p>${t('Bienvenue dans mon cabinet de Bodhypnosis®.','Willkommen in meiner Bodhypnosis®-Praxis.')}</p>
-    <p>${t('Julie Hugo, praticienne en soins énergétiques — méthode Bodhypnosis® créée par Jean Labbé.',
-      'Julie Hugo, Energiearbeit-Therapeutin — Bodhypnosis®-Methode von Jean Labbé.')}</p>
     <details><summary>${t('Lire la suite', 'Weiterlesen')}</summary><p id="story"></p></details>
     <a href="https://youtu.be/JoQQ8Nhv9-o">${t('Voir la vidéo', 'Video ansehen')} ↗</a></div>
   </section>
