@@ -312,7 +312,12 @@ export async function setupBooking({ t, weekdays, phone, reviews }) {
       <button type="submit" class="pill">${t('Envoyer','Senden')}</button></form>`)
     submit(async data => {
       await manage('review', { ...data, consent:true, result:+data.result, atmosphere:+data.atmosphere, welcome:+data.welcome })
-      finish(t('Merci !','Danke!'), t('Ton avis sera relu avant publication.', 'Deine Bewertung wird vor der Veröffentlichung geprüft.'))
+      navigator.clipboard?.writeText(data.comment).catch(() => {})
+      show(t('Merci !','Danke!'), `<p>${t('Ton avis sera relu avant publication.','Deine Bewertung wird vor der Veröffentlichung geprüft.')}</p>
+        <p>${t('Tu peux aussi le publier sur Google — ton texte est déjà copié, colle-le dans le formulaire.',
+          'Du kannst ihn auch auf Google veröffentlichen — dein Text ist kopiert, füge ihn im Formular ein.')}</p>
+        <a class="pill primary" href="https://g.page/r/CUPmy1QOYONnEBM/review" target="_blank" rel="noopener">
+          ${t('Publier aussi sur Google','Auch auf Google veröffentlichen')} ↗</a>`)
     })
   }
   try {
