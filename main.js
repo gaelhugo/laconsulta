@@ -9,10 +9,10 @@ const de = new URLSearchParams(location.search).get('lang') === 'de'
 const t = (fr, german) => de ? german : fr
 document.documentElement.lang = t('fr', 'de')
 const seo = {
-  title: t('La Consulta · Massage & soins énergétiques à Fribourg',
-    'La Consulta · Massage & Energiearbeit in Freiburg'),
-  description: t("Bodhypnosis®, massage intuitif à l'huile douce, massage aux pierres et soins énergétiques à Fribourg. Réserve ton soin en ligne.",
-    'Bodhypnosis®, intuitive Massage mit sanftem Öl, Steinmassage und Energiearbeit in Freiburg. Jetzt online buchen.'),
+  title: t('La Consulta · Bodhypnosis® & soins énergétiques à Fribourg',
+    'La Consulta · Bodhypnosis® & Energiearbeit in Freiburg'),
+  description: t("Bodhypnosis®, massage intuitif à l'huile douce, massage aux pierres et soins énergétiques à Fribourg. Julie Hugo t'accueille à La Consulta. Réserve en ligne.",
+    'Bodhypnosis®, intuitive Massage mit sanftem Öl, Steinmassage und Energiearbeit in Freiburg. Julie Hugo empfängt dich bei La Consulta. Jetzt online buchen.'),
   url: `https://laconsulta.ch/${de ? '?lang=de' : ''}`
 }
 document.title = seo.title
@@ -37,9 +37,10 @@ const weekdays = t('Dimanche Lundi Mardi Mercredi Jeudi Vendredi Samedi',
   'Sonntag Montag Dienstag Mittwoch Donnerstag Freitag Samstag').split(' ')
 const photos = [room, ...[3, 4, 5, 2, 1, 6].map(i => `./photos/${i}.webp`)]
 const labels = [
-  t('Le cabinet', 'Die Praxis'), 'Bodhypnosis', t('Massage des mains', 'Handmassage'),
+  t('Le cabinet La Consulta à Fribourg', 'Die Praxis La Consulta in Freiburg'), 'Bodhypnosis® — méthode de Jean Labbé',
+  t('Massage des mains', 'Handmassage'),
   t('Soin énergétique', 'Energiearbeit'), t('Le cabinet le soir', 'Die Praxis am Abend'),
-  t('La praticienne', 'Die Therapeutin'), 'Bodhypnosis'
+  t('Julie Hugo, praticienne en soins énergétiques', 'Julie Hugo, Energiearbeit-Therapeutin'), 'Bodhypnosis® Fribourg'
 ]
 const book = t('Prendre rendez-vous', 'Termin buchen')
 const care = t('Les soins', 'Behandlungen')
@@ -88,6 +89,8 @@ document.querySelector('main').innerHTML = `
     <img src="./photos/1.webp" alt="${labels[5]}" loading="lazy">
     <div><small>${about}</small><h2>${t('On est ensemble !', 'Wir sind miteinander verbunden!')}</h2>
     <p>${t('Bienvenue dans mon cabinet de Bodhypnosis®.','Willkommen in meiner Bodhypnosis®-Praxis.')}</p>
+    <p>${t('Julie Hugo, praticienne en soins énergétiques — méthode Bodhypnosis® créée par Jean Labbé.',
+      'Julie Hugo, Energiearbeit-Therapeutin — Bodhypnosis®-Methode von Jean Labbé.')}</p>
     <details><summary>${t('Lire la suite', 'Weiterlesen')}</summary><p id="story"></p></details>
     <a href="https://youtu.be/JoQQ8Nhv9-o">${t('Voir la vidéo', 'Video ansehen')} ↗</a></div>
   </section>
