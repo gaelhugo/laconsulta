@@ -159,7 +159,7 @@ blockquote small { display:block; margin:.15em 0 .5em; font-size:.78rem; color:#
 .pager span { font-size:.85rem; color:#21113680 }
 blockquote .reply { margin:.7em 0 .3em; padding:.6em 1em; border-radius:14px; background:#36244d0d; font-size:.9rem; color:#211136b3; width:fit-content; max-width:100% }
 blockquote .reply span { display:block; margin-bottom:.15em; font-size:.72rem; letter-spacing:.08em; text-transform:uppercase; color:#21113680 }
-.guide-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.5rem }
+.guide-grid { display:grid; grid-template-columns:1fr; gap:1.5rem }
 .guide-card { display:flex; flex-direction:column; gap:.75rem; padding:1.75rem; border:1px solid var(--line); border-radius:22px; background:#fff9; transition:border-color .2s, transform .2s }
 .guide-card:hover { border-color:var(--ink); transform:translateY(-2px) }
 .guide-card h3 { font-family:Nimbus,serif; font-weight:400; font-size:clamp(1.2rem,1.65vw,1.5rem); line-height:1.25 }
