@@ -39,9 +39,9 @@ dialog.planner .admin-panel button.panel-primary:hover { background:#11489a }
 dialog.planner .weekday button { width:32px; height:32px; font-size:20px; color:var(--secondary) }
 dialog.planner .weekday .add-window { color:var(--blue); background:var(--light) }
 dialog.planner .weekday .add-window:hover { background:#d3e4ff }
-.service-cards { display:grid; gap:14px; margin:6px 0 14px }
-.service-card { border:1px solid var(--rule); border-radius:9px; padding:12px; background:#fbfcfe }
-.service-card.removed { display:none }
+.planner .service-cards { display:grid; grid-template-columns:1fr; gap:14px; margin:6px 0 14px }
+.planner .service-card { display:block; border:1px solid var(--rule); border-radius:9px; padding:12px; background:#fbfcfe }
+.planner .service-card.removed { display:none }
 .svc-head { display:grid; grid-template-columns:1fr 32px; gap:8px }
 .service-card input.svc-title { font-weight:600; font-size:15px }
 .service-card .svc-line { margin-top:7px; width:100%; font-size:13px }
@@ -55,7 +55,7 @@ dialog.planner button.add-service { color:var(--blue); background:var(--light); 
 dialog.planner button.add-service:hover { background:#d3e4ff }
 .guide-panel .settings-grid { grid-template-columns:1fr; max-width:1100px }
 .guide-panel .settings-grid section { padding:28px 32px }
-.guide-cards { gap:20px }
+.planner .guide-cards { gap:20px }
 .guide-cards .service-card { padding:18px 20px }
 .guide-cards .service-card input.svc-title { font-size:17px; padding:11px 12px }
 .guide-cards .service-card .svc-line { font-size:14px; padding:10px 12px; margin-top:10px }
