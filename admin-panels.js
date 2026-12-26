@@ -347,7 +347,7 @@ export function renderGuides({ root, title, t, config, save, fail, html }) {
       </div>
       <input class="svc-line" data-f="title_de" maxlength="160"
         placeholder="${t('Titre (DE, facultatif — repli sur FR)','Titel (DE, optional — FR-Fallback)')}" value="${html(g.title_de)}">
-      <div class="svc-nums">
+      <div class="svc-nums guide-links">
         <label>${t('Lien FR','Link FR')}<input data-f="href_fr" maxlength="200" required
           placeholder="/page/" value="${html(g.href_fr)}"></label>
         <label>${t('Lien DE','Link DE')}<input data-f="href_de" maxlength="200"
@@ -357,7 +357,7 @@ export function renderGuides({ root, title, t, config, save, fail, html }) {
         <textarea class="svc-line" data-f="desc_${lang}" rows="3" maxlength="500" ${lang === 'fr' ? 'required' : ''}>${html(g['desc_' + lang])}</textarea></label>`).join('')}
     </div>`
 
-  root.innerHTML = `<form class="admin-panel">
+  root.innerHTML = `<form class="admin-panel guide-panel">
     <div class="panel-head"><h3>${title}</h3><span role="status"></span>
       <button class="panel-primary" type="submit">${t('Enregistrer','Speichern')}</button>
     </div>

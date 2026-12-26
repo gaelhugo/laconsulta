@@ -53,6 +53,16 @@ dialog.planner .weekday .add-window:hover { background:#d3e4ff }
 dialog.planner .service-card button.svc-del { width:32px; height:34px; font-size:20px; color:#a52a32 }
 dialog.planner button.add-service { color:var(--blue); background:var(--light); padding:9px 14px; font-weight:600 }
 dialog.planner button.add-service:hover { background:#d3e4ff }
+.guide-panel .settings-grid { grid-template-columns:1fr; max-width:1100px }
+.guide-panel .settings-grid section { padding:28px 32px }
+.guide-cards { gap:20px }
+.guide-cards .service-card { padding:18px 20px }
+.guide-cards .service-card input.svc-title { font-size:17px; padding:11px 12px }
+.guide-cards .service-card .svc-line { font-size:14px; padding:10px 12px; margin-top:10px }
+.guide-cards .service-card textarea.svc-line { min-height:5.5rem }
+.guide-links { gap:18px }
+.guide-links label { flex:1; min-width:240px; font-size:13px }
+.guide-links input { flex:1; min-width:0; font-size:14px; padding:10px 12px }
 .review-list { max-width:880px; gap:16px }
 .news-editor > .news-items { display:grid; gap:18px; padding:0; background:none; border:0 }
 .news-editor > p { margin:0; color:var(--secondary) }
