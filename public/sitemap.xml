@@ -4,17 +4,65 @@
   <url>
     <loc>https://laconsulta.ch/</loc>
     <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/"/>
-    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/?lang=de"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/"/>
     <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
   </url>
   <url>
-    <loc>https://laconsulta.ch/?lang=de</loc>
+    <loc>https://laconsulta.ch/de/</loc>
     <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/"/>
-    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/?lang=de"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/"/>
     <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
+  </url>
+  <url>
+    <loc>https://laconsulta.ch/bodhypnosis-fribourg/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/bodhypnosis-fribourg/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/bodhypnosis-freiburg/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/bodhypnosis-fribourg/"/>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://laconsulta.ch/de/bodhypnosis-freiburg/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/bodhypnosis-fribourg/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/bodhypnosis-freiburg/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/bodhypnosis-fribourg/"/>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://laconsulta.ch/massage-therapeutique-fribourg/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/massage-therapeutique-fribourg/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/therapeutische-massage-freiburg/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/massage-therapeutique-fribourg/"/>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://laconsulta.ch/de/therapeutische-massage-freiburg/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/massage-therapeutique-fribourg/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/therapeutische-massage-freiburg/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/massage-therapeutique-fribourg/"/>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://laconsulta.ch/soins-energetiques-fribourg/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/soins-energetiques-fribourg/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/energiearbeit-freiburg/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/soins-energetiques-fribourg/"/>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://laconsulta.ch/de/energiearbeit-freiburg/</loc>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://laconsulta.ch/soins-energetiques-fribourg/"/>
+    <xhtml:link rel="alternate" hreflang="de" href="https://laconsulta.ch/de/energiearbeit-freiburg/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://laconsulta.ch/soins-energetiques-fribourg/"/>
+    <lastmod>2026-12-25</lastmod>
+    <changefreq>monthly</changefreq>
   </url>
 </urlset>

@@ -5,7 +5,9 @@ import story from './description.fr.txt?raw'
 import { hours, clock, durations } from './schedule.js'
 import { setupBooking } from './booking.js'
 
-const de = new URLSearchParams(location.search).get('lang') === 'de'
+const params = new URLSearchParams(location.search)
+const pathDe = location.pathname === '/de' || location.pathname.startsWith('/de/')
+const de = params.get('lang') === 'de' || (params.get('lang') !== 'fr' && pathDe)
 const t = (fr, german) => de ? german : fr
 document.documentElement.lang = t('fr', 'de')
 const seo = {
@@ -13,7 +15,7 @@ const seo = {
     'La Consulta · Bodhypnosis® & Energiearbeit in Freiburg'),
   description: t("Bodhypnosis®, massage intuitif à l'huile douce, massage aux pierres et soins énergétiques à Fribourg. Julie Hugo t'accueille à La Consulta. Réserve en ligne.",
     'Bodhypnosis®, intuitive Massage mit sanftem Öl, Steinmassage und Energiearbeit in Freiburg. Julie Hugo empfängt dich bei La Consulta. Jetzt online buchen.'),
-  url: `https://laconsulta.ch/${de ? '?lang=de' : ''}`
+  url: `https://laconsulta.ch/${de ? 'de/' : ''}`
 }
 document.title = seo.title
 document.querySelector('meta[name=description]').content = seo.description
@@ -42,6 +44,26 @@ const labels = [
   t('Soin énergétique', 'Energiearbeit'), t('Le cabinet le soir', 'Die Praxis am Abend'),
   t('Julie Hugo, praticienne en soins énergétiques', 'Julie Hugo, Energiearbeit-Therapeutin'), 'Bodhypnosis® Fribourg'
 ]
+const guides = [
+  {
+    href: t('/bodhypnosis-fribourg/', '/de/bodhypnosis-freiburg/'),
+    title: t('Bodhypnosis® à Fribourg', 'Bodhypnosis® in Freiburg (CH)'),
+    desc: t('La méthode d’hypnose corporelle de Jean Labbé avec musique 3D vibratoire — unique cabinet certifié à Fribourg.',
+      'Die Körperhypnose-Methode nach Jean Labbé mit 3D-Musik — einzige zertifizierte Praxis in Freiburg (Schweiz).')
+  },
+  {
+    href: t('/massage-therapeutique-fribourg/', '/de/therapeutische-massage-freiburg/'),
+    title: t('Massage thérapeutique & holistique', 'Therapeutische & ganzheitliche Massage'),
+    desc: t('Massage intuitif à l’huile douce, massage aux pierres et approche corporelle pour libérer stress et tensions à Fribourg.',
+      'Intuitive Massage mit sanftem Öl, Steinmassage und Körperarbeit zum Lösen von Stress und Verspannungen in Freiburg.')
+  },
+  {
+    href: t('/soins-energetiques-fribourg/', '/de/energiearbeit-freiburg/'),
+    title: t('Soins énergétiques & « le secret »', 'Energiearbeit & «le secret»'),
+    desc: t('Pratique gratuite du secret, soin à distance « Lune Claire » dans toute la Suisse, soin de coupe et accueil dédié VSS.',
+      'Kostenlose Tradition des «Secret», Fernbehandlung «Lune Claire» schweizweit, Soin de coupe und geschützte Begleitung.')
+  }
+]
 const book = t('Prendre rendez-vous', 'Termin buchen')
 const care = t('Les soins', 'Behandlungen')
 const about = t('Le cabinet', 'Praxis')
@@ -53,9 +75,9 @@ const appointment = index => `<a class="pill" data-service="${index}" href="#boo
 
 document.querySelector('main').innerHTML = `
   <header>
-    <a class="brand" href="./">LA<br>CONSULTA</a>
-    <nav><a href="#actualites" hidden>News</a><a href="#soins">${care}</a><a href="#cabinet">${about}</a><a href="#contact">${info}</a></nav>
-    <div class="langs"><a href="?lang=fr" aria-current="${!de}">FR</a> / <a href="?lang=de" aria-current="${de}">DE</a></div>
+    <a class="brand" href="${de ? '/de/' : '/'}">LA<br>CONSULTA</a>
+    <nav><a href="#actualites" hidden>News</a><a href="#soins">${care}</a><a href="#approches">${t('Guides', 'Details')}</a><a href="#cabinet">${about}</a><a href="#contact">${info}</a></nav>
+    <div class="langs"><a href="/" aria-current="${!de}">FR</a> / <a href="/de/" aria-current="${de}">DE</a></div>
     <a class="pill don-link" href="#don" hidden>${t('Un don pour le secret','Eine Spende für «le secret»')}</a>
   </header>
   <section class="hero">
@@ -85,6 +107,12 @@ document.querySelector('main').innerHTML = `
     <p>${t('Paiement sur place en espèces ou par TWINT. Toute annulation à moins de 48 h du rendez-vous est facturée intégralement.',
       'Bezahlung vor Ort in bar oder per TWINT. Bei Absage weniger als 48 Stunden vor dem Termin wird der volle Betrag fällig.')}</p>
   </section>
+  <section id="approches" class="wrap">
+    <div class="heading"><h2>${star} ${t('Découvrir nos approches', 'Unsere Behandlungen im Detail')}</h2></div>
+    <div class="guide-grid">${guides.map(g => `<a class="guide-card" href="${g.href}">
+      <h3>${g.title}</h3><p>${g.desc}</p><span class="more">${t('En savoir plus →', 'Mehr erfahren →')}</span>
+    </a>`).join('')}</div>
+  </section>
   <section id="cabinet" class="wrap columns">
     <img src="./photos/1.webp" alt="${labels[5]}" loading="lazy">
     <div><small>${about}</small><h2>${t('On est ensemble !', 'Wir sind miteinander verbunden!')}</h2>
@@ -108,7 +136,8 @@ document.querySelector('main').innerHTML = `
     <button id="privacy">${t('Confidentialité', 'Datenschutz')}</button></div>
     <div><h2>${t('Horaires', 'Öffnungszeiten')}</h2>
     ${[1,2,3,4,5,6,0].map(i => `<div class="row">${weekdays[i]}<span>${hours[i].map(pair => pair.map(clock).join(' – ')).join(' / ') || t('Fermé','Geschlossen')}</span></div>`).join('')}
-    </div></div></footer>`
+    <nav class="footer-guides" aria-label="${t('Pages thématiques', 'Themenseiten')}">${guides.map(g => `<a href="${g.href}">${g.title}</a>`).join('')}</nav></div>
+    </div></footer>`
 
 document.querySelector('#story').textContent = t(story.slice(story.indexOf('\n')).trim(),
   `Bei La Consulta arbeiten wir mit Herz. Wir zeigen unsere Liebe und teilen sie. Jede Begegnung ist einzigartig.
