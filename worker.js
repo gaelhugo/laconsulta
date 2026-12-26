@@ -189,6 +189,22 @@ export async function adminAction(env, b, ctx) {
     }
     return result
   }
+  if (b.action === 'guides') {
+    check(Array.isArray(b.guides) && b.guides.length <= 8)
+    const limits = { href_fr:200, href_de:200, title_fr:160, title_de:160, desc_fr:500, desc_de:500 }
+    const cards = b.guides.map(g => {
+      const card = {}
+      for (const [field, max] of Object.entries(limits))
+        card[field] = g && g[field] ? text(String(g[field]), max) : ''
+      check(card.href_fr && card.title_fr && card.desc_fr)
+      for (const href of [card.href_fr, card.href_de])
+        check(!href || href.startsWith('/') || href.startsWith('#') || /^https:\/\/[a-z0-9.-]+/i.test(href))
+      return card
+    })
+    await sql(env, `INSERT INTO settings VALUES('guides',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`, JSON.stringify(cards)).run()
+    return { saved: true }
+  }
   if (b.action === 'list') {
     dayOf(b.from)
     dayOf(b.to)

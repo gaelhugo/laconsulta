@@ -1,5 +1,5 @@
 import { createPlanner } from './agenda.js'
-import { renderSettings, renderReviews, renderNews } from './admin-panels.js'
+import { renderSettings, renderReviews, renderNews, renderGuides } from './admin-panels.js'
 
 export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, fail, renderCatalog, errors }) {
   let panel = 'agenda'
@@ -8,7 +8,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
   const call = (action, params) => adminApi('admin', { action, ...params })
   const planner = createPlanner({ t, weekdays, html, q, call, load, errors })
   const dialog = document.querySelector('dialog')
-  const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), news:'News', reviews:t('Avis','Bewertungen') }
+  const panels = { agenda:'Agenda', settings:t('Tarifs & horaires','Preise & Zeiten'), news:'News', reviews:t('Avis','Bewertungen'), guides:t('Approches','Ansätze') }
 
   function login(message = '') {
     clearTimeout(refresh)
@@ -70,7 +70,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
     try {
       const [from,to] = planner.range()
       const [data, catalog] = await Promise.all([
-        panel === 'news' ? call('newsList') : call('list', { from, to }),
+        panel === 'news' ? call('newsList') : panel === 'guides' ? api('catalog') : call('list', { from, to }),
         panel === 'settings' ? api('catalog') : null
       ])
       if (id !== requestId) return
@@ -91,6 +91,7 @@ export function setupAdmin({ api, adminApi, t, weekdays, html, q, show, submit, 
       if (panel === 'settings') renderSettings({ ...options, catalog, weekdays, services:data.services })
       else if (panel === 'news') renderNews({ ...options, news:data.news, media: id => adminApi('media/' + id) })
       else if (panel === 'reviews') renderReviews({ ...options, reviews:data.reviews })
+      else if (panel === 'guides') renderGuides({ ...options, config:data.config })
       else {
         planner.render(data)
         function refreshIdle() {

@@ -335,3 +335,62 @@ export function renderReviews({ root, title, t, html, reviews, save, fail }) {
   }
   filter(current)
 }
+
+export function renderGuides({ root, title, t, config, save, fail, html }) {
+  let stored = []
+  try { stored = JSON.parse(config?.guides || '[]') } catch { stored = [] }
+  const guideCard = (g = {}) => `<div class="service-card">
+      <div class="svc-head">
+        <input class="svc-title" data-f="title_fr" maxlength="160" required
+          placeholder="${t('Titre (FR)','Titel (FR)')}" value="${html(g.title_fr)}">
+        <button type="button" class="svc-del" title="${t('Supprimer','Löschen')}">−</button>
+      </div>
+      <input class="svc-line" data-f="title_de" maxlength="160"
+        placeholder="${t('Titre (DE, facultatif — repli sur FR)','Titel (DE, optional — FR-Fallback)')}" value="${html(g.title_de)}">
+      <div class="svc-nums">
+        <label>${t('Lien FR','Link FR')}<input data-f="href_fr" maxlength="200" required
+          placeholder="/page/" value="${html(g.href_fr)}"></label>
+        <label>${t('Lien DE','Link DE')}<input data-f="href_de" maxlength="200"
+          placeholder="/de/seite/" value="${html(g.href_de)}"></label>
+      </div>
+      ${['fr','de'].map(lang => `<label>${t('Texte','Text')} ${lang.toUpperCase()}${lang === 'de' ? ` ${t('(facultatif)','(optional)')}` : ''}
+        <textarea class="svc-line" data-f="desc_${lang}" rows="3" maxlength="500" ${lang === 'fr' ? 'required' : ''}>${html(g['desc_' + lang])}</textarea></label>`).join('')}
+    </div>`
+
+  root.innerHTML = `<form class="admin-panel">
+    <div class="panel-head"><h3>${title}</h3><span role="status"></span>
+      <button class="panel-primary" type="submit">${t('Enregistrer','Speichern')}</button>
+    </div>
+    <div class="panel-scroll"><div class="settings-grid">
+      <section>
+        <h4>${t('Cartes « Découvrir nos approches »','Karten «Unsere Behandlungen»')}</h4>
+        <p>${t('Titre, texte et lien de chaque carte de la page d’accueil et du pied de page. Sans texte ou lien allemand, la version française s’affiche. Retirer toutes les cartes masque la section.',
+          'Titel, Text und Link jeder Karte auf der Startseite und im Footer. Ohne deutschen Text oder Link erscheint die französische Version. Werden alle Karten entfernt, wird der Abschnitt ausgeblendet.')}</p>
+        <div class="service-cards guide-cards">${stored.map(g => guideCard(g)).join('')}</div>
+        <button type="button" class="add-service">＋ ${t('Ajouter une carte','Karte hinzufügen')}</button>
+      </section>
+    </div></div></form>`
+  const form = root.querySelector('form')
+  const cardsContainer = form.querySelector('.guide-cards')
+  function bindCard(card) {
+    card.querySelector('.svc-del').onclick = () => { card.remove(); form.oninput() }
+  }
+  cardsContainer.querySelectorAll('.service-card').forEach(bindCard)
+  form.querySelector('.add-service').onclick = () => {
+    const div = document.createElement('div')
+    div.innerHTML = guideCard({})
+    const card = div.firstElementChild
+    bindCard(card)
+    cardsContainer.append(card)
+    card.querySelector('.svc-title').focus()
+    form.oninput()
+  }
+  handleSave(form, t, fail, async () => {
+    const guides = [...cardsContainer.querySelectorAll('.service-card')].map(card => {
+      const field = f => card.querySelector(`[data-f="${f}"]`).value.trim()
+      return Object.fromEntries(['href_fr','href_de','title_fr','title_de','desc_fr','desc_de']
+        .map(f => [f, field(f)]))
+    }).filter(g => g.title_fr || g.href_fr)
+    await save('guides', { guides })
+  })
+}

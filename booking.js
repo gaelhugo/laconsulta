@@ -172,6 +172,18 @@ export async function setupBooking({ t, weekdays, phone, reviews }) {
       row.textContent = data.hours.filter(h => h.weekday === (index + 1) % 7)
         .map(h => `${clock(h.start_min)} – ${clock(h.end_min)}`).join(' / ') || t('Fermé','Geschlossen')
     })
+    if (data.config && 'guides' in data.config) {
+      let cards = []
+      try { cards = JSON.parse(data.config.guides || '[]') } catch { cards = [] }
+      const field = (g, f) => html(lang === 'de' && g[f + '_de'] ? g[f + '_de'] : g[f + '_fr'])
+      document.querySelector('#approches').hidden = !cards.length
+      document.querySelector('a[href="#approches"]').hidden = !cards.length
+      document.querySelector('.guide-grid').innerHTML = cards.map(g => `<a class="guide-card" href="${field(g, 'href')}">
+        <h3>${field(g, 'title')}</h3><p>${field(g, 'desc')}</p><span class="more">${t('En savoir plus →', 'Mehr erfahren →')}</span>
+      </a>`).join('')
+      document.querySelector('.footer-guides').innerHTML = cards.map(g =>
+        `<a href="${field(g, 'href')}">${field(g, 'title')}</a>`).join('')
+    }
     const verified = document.querySelector('#verified')
     document.querySelectorAll('.don-link')
       .forEach(link => { link.hidden = !data.config?.donation_iban })
