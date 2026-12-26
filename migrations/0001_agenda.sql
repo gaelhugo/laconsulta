@@ -26,7 +26,7 @@ INSERT INTO opening_hours VALUES
 
 CREATE TABLE agenda (
   id INTEGER PRIMARY KEY,
-  kind TEXT NOT NULL CHECK (kind IN ('block', 'salonkee', 'booking')),
+  kind TEXT NOT NULL CHECK (kind IN ('block', 'manual', 'booking')),
   first_day TEXT NOT NULL CHECK (date(first_day, '+0 days') IS first_day),
   last_day TEXT NOT NULL CHECK (date(last_day, '+0 days') IS last_day AND last_day >= first_day),
   start_min INTEGER NOT NULL CHECK (start_min >= 0),

@@ -1,6 +1,6 @@
--- The legacy kind is retained to preserve existing appointments and their foreign keys.
+-- Manual appointments receive the same confirmation, reminder and review emails as bookings.
 CREATE TRIGGER manual_created AFTER INSERT ON agenda
-WHEN NEW.kind='salonkee' AND NEW.status='confirmed' AND NEW.email IS NOT NULL
+WHEN NEW.kind='manual' AND NEW.status='confirmed' AND NEW.email IS NOT NULL
 BEGIN
   INSERT INTO outbox(appointment,version,event,due,until_at)
     VALUES(NEW.id,NEW.version,'confirm',unixepoch(),unixepoch()+86400);
@@ -10,7 +10,7 @@ BEGIN
 END;
 
 CREATE TRIGGER manual_changed AFTER UPDATE OF version ON agenda
-WHEN NEW.kind='salonkee' AND NEW.version <> OLD.version
+WHEN NEW.kind='manual' AND NEW.version <> OLD.version
 BEGIN
   -- Keep pending deliveries on a name or language correction without sending again.
   UPDATE outbox SET version=NEW.version WHERE appointment=NEW.id

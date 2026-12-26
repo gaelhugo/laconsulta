@@ -7,7 +7,7 @@ const session = '__Host-consulta'
 const cookie = (token, age) => `${session}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${age}`
 const admins = env => env.ADMINS.split(',').map(email => email.trim().toLowerCase())
 // The original agenda CHECK constraint uses this value for manual appointments.
-const manualKind = 'salonkee'
+const manualKind = 'manual'
 const publicReview = 'alias,result,atmosphere,welcome,comment,created,reply,source'
 
 async function slots(env, date, service, exclude = 0, admin = false) {
@@ -200,8 +200,7 @@ export async function adminAction(env, b, ctx) {
       sql(env, 'SELECT * FROM opening_hours ORDER BY weekday, start_min'),
       sql(env, 'SELECT * FROM services ORDER BY position,id')
     ])
-    const entries = agenda.results.map(a => a.kind === manualKind ? { ...a, kind:'manual' } : a)
-    return { agenda: entries, reviews: reviews.results, retries: failures.results[0].total,
+    return { agenda: agenda.results, reviews: reviews.results, retries: failures.results[0].total,
       hours: hours.results, services: services.results }
   }
   if (b.action === 'settings') {
@@ -220,7 +219,7 @@ export async function adminAction(env, b, ctx) {
   } else if (b.action === 'block' || b.action === 'editBlock') {
     dayOf(b.first)
     dayOf(b.last)
-    const manual = b.kind === 'manual' || b.kind === manualKind
+    const manual = b.kind === 'manual'
     const kind = manual ? manualKind : b.kind
     check(b.last >= b.first && (manual || kind === 'block'))
     check(!manual || (b.last === b.first && !b.full))

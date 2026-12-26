@@ -198,7 +198,7 @@ export async function setupBooking({ t, weekdays, phone, reviews }) {
     const page = data.reviews.slice(reviewPage * per, reviewPage * per + per)
     verified.innerHTML = page.map(r => `<blockquote>
       <strong>${html(r.alias)} · ${stars((r.result + r.atmosphere + r.welcome) / 3)}</strong>
-      <small>${r.source === 'salonkee' ? '' : t('Séance vérifiée','Verifizierter Besuch') + ' · '}${new Date(r.created*1000).toLocaleDateString(lang)}</small>
+      <small>${r.source === 'import' ? '' : t('Séance vérifiée','Verifizierter Besuch') + ' · '}${new Date(r.created*1000).toLocaleDateString(lang)}</small>
       <p>${html(r.comment)}</p>${r.reply ? `<p class="reply"><span>La Consulta</span>${html(r.reply)}</p>` : ''}</blockquote>`).join('')
       || `<p>${t('Après ta séance, tu recevras un lien pour partager ton expérience ici.',
         'Nach deiner Sitzung erhältst du einen Link, um hier deine Erfahrung zu teilen.')}</p>`
