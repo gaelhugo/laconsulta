@@ -11,10 +11,10 @@ const de = params.get('lang') === 'de' || (params.get('lang') !== 'fr' && pathDe
 const t = (fr, german) => de ? german : fr
 document.documentElement.lang = t('fr', 'de')
 const seo = {
-  title: t('La Consulta · Bodhypnosis® & soins énergétiques à Fribourg',
-    'La Consulta · Bodhypnosis® & Energiearbeit in Freiburg'),
-  description: t("Bodhypnosis®, massage intuitif à l'huile douce, massage aux pierres et soins énergétiques à Fribourg. Julie Hugo t'accueille à La Consulta. Réserve en ligne.",
-    'Bodhypnosis®, intuitive Massage mit sanftem Öl, Steinmassage und Energiearbeit in Freiburg. Julie Hugo empfängt dich bei La Consulta. Jetzt online buchen.'),
+  title: t('La Consulta · Bodhypnosis®, massage & soins énergétiques à Fribourg',
+    'La Consulta · Bodhypnosis®, Massage & Energiearbeit in Freiburg (CH)'),
+  description: t('Bodhypnosis® (Jean Labbé) à Fribourg, massages holistiques, soins énergétiques & le secret. Seule praticienne Bodhypnosis à Fribourg. Réserve en ligne.',
+    'Bodhypnosis® in Freiburg (Schweiz), ganzheitliche & therapeutische Massagen, Energiearbeit & «le secret». Einzige Praktikerin in Freiburg. Online buchen.'),
   url: `https://laconsulta.ch/${de ? 'de/' : ''}`
 }
 document.title = seo.title
